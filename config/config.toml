@@ -1,0 +1,38 @@
+# Hearth configuration (machine defaults).
+# A per-user copy at %LOCALAPPDATA%\Hearth\config.toml overrides any key here.
+
+start_in = "gamemode"          # "gamemode" | "desktop"
+hotkey = "Ctrl+Shift+F12"      # toggles Game Mode <-> Desktop
+
+[hdr]
+ensure_on = true               # turn HDR on at login if a display supports it (never turns it off)
+
+[watchdog]
+enabled = true                 # restart Steam if it closes while in Game Mode
+max_restarts = 3               # give up after this many deaths...
+window_seconds = 60            # ...within this many seconds
+
+[steam]
+# How the Big Picture window is recognised. Run `hearth.exe --probe` while
+# Big Picture is open to see the real title/class on this PC.
+# Verified Dec 2026: title "Steam Big Picture Mode", class "SDL_app", owned by steamwebhelper.exe.
+window_title = "Steam Big Picture Mode"
+window_class = ""              # optional; if both are set, both must match
+# "Exit Big Picture" / "Switch to Desktop" inside Steam while in Game Mode:
+#   "reopen"  = bring Big Picture back; doing it twice within 15 s goes to the desktop
+#   "desktop" = go straight to the desktop
+on_exit = "reopen"
+
+[cover]
+# Splash screen (Hearth wordmark) over everything while Game Mode is starting or Steam is restarting,
+# so the desktop and Steam's splash never show. Always lifts after timeout_seconds,
+# so a Steam prompt that needs an answer is never hidden for long.
+enabled = true
+timeout_seconds = 15
+boot_timeout_seconds = 60       # first start after sign-in: Steam can take 10 s+ cold, longer when updating
+
+[home]
+# Hearth's own home screen (your Steam library, launch games, quick menu)
+# instead of Steam Big Picture. Big Picture is still one press away in its menu.
+# If the home screen crashes 3 times in a minute, Big Picture is used instead.
+enabled = true
