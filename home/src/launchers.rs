@@ -453,23 +453,72 @@ fn ea_and_battlenet_games() -> Vec<Game> {
             if v.iter().any(|g| g.name == name) {
                 continue;
             }
-            v.push(Game {
-                appid: key_for(source, &k),
-                source,
-                launch: Launch::Exe { exe, dir: dir.clone() },
-                dir: Some(dir).filter(|d| d.is_dir()),
-                name,
-                last_played: 0,
-                needs_update: false,
-                header: None,
-                hero: None,
-                cover: None,
-                logo: None,
-                installed: true,
-            });
+            v.push(exe_game(source, &k, name, exe, dir));
+        }
+    }
+    // The EA app also writes HKLM\SOFTWARE\EA Games\<game> ("Install Dir"),
+    // for games whose Uninstall entry has no usable icon or publisher.
+    for base in ["SOFTWARE\\WOW6432Node\\EA Games", "SOFTWARE\\EA Games"] {
+        for k in reg_subkeys(HKEY_LOCAL_MACHINE, base) {
+            let path = format!("{base}\\{k}");
+            let dir = PathBuf::from(reg_str(HKEY_LOCAL_MACHINE, &path, "Install Dir").unwrap_or_default().trim_matches('"'));
+            let name = reg_str(HKEY_LOCAL_MACHINE, &path, "DisplayName").filter(|n| !n.is_empty()).unwrap_or(k.clone());
+            if !dir.is_dir() || v.iter().any(|g| g.name == name || g.dir.as_deref() == Some(dir.as_path())) {
+                continue;
+            }
+            let Some(exe) = ea_installer_exe(&dir) else { continue };
+            v.push(exe_game(Source::Ea, &k, name, exe, dir));
         }
     }
     v
+}
+
+fn exe_game(source: Source, key: &str, name: String, exe: PathBuf, dir: PathBuf) -> Game {
+    Game {
+        appid: key_for(source, key),
+        source,
+        launch: Launch::Exe { exe, dir: dir.clone() },
+        dir: Some(dir).filter(|d| d.is_dir()),
+        name,
+        last_played: 0,
+        needs_update: false,
+        header: None,
+        hero: None,
+        cover: None,
+        logo: None,
+        installed: true,
+    }
+}
+
+/// The game's exe from the EA app's `__Installer\installerdata.xml`
+/// (`<filePath>[HKEY_LOCAL_MACHINE\...\Install Dir]game.exe</filePath>`).
+fn ea_installer_exe(dir: &Path) -> Option<PathBuf> {
+    let xml = std::fs::read(dir.join("__Installer").join("installerdata.xml")).ok()?;
+    ea_exe_from_xml(&String::from_utf8_lossy(&xml), dir)
+}
+
+fn ea_exe_from_xml(xml: &str, dir: &Path) -> Option<PathBuf> {
+    let mut rest = xml;
+    while let Some(i) = rest.find("<filePath>") {
+        rest = &rest[i + 10..];
+        let end = rest.find("</filePath>")?;
+        let raw = rest[..end].trim();
+        rest = &rest[end..];
+        // A leading "[registry value]" stands for the install folder.
+        let file = match raw.strip_prefix('[').and_then(|r| r.split_once(']')) {
+            Some((_, tail)) => tail.trim_start_matches('\\').to_string(),
+            None => raw.to_string(),
+        };
+        let low = file.to_lowercase();
+        if !low.ends_with(".exe") || low.contains("cleanup") || low.contains("touchup") {
+            continue;
+        }
+        let p = if Path::new(&file).is_absolute() { PathBuf::from(&file) } else { dir.join(&file) };
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
 }
 
 /// Every game Hearth can read: installed ones, most recently played
@@ -714,6 +763,18 @@ mod tests {
         assert!(!is_launcher_dir(Path::new("D:\\Games\\Cyberpunk 2077"), &l));
         assert!(!is_launcher_dir(Path::new("C:\\Program Files (x86)\\GOG Galaxy\\Games\\Witcher"), &l));
         assert!(!is_launcher_dir(Path::new("C:\\Program Files (x86)\\GOG"), &l));
+    }
+
+    #[test]
+    fn ea_exe_is_read_from_installer_data() {
+        let t = std::env::temp_dir().join("hearth-ea-test");
+        std::fs::create_dir_all(&t).unwrap();
+        std::fs::write(t.join("Game.exe"), b"x").unwrap();
+        let xml = "<a><touchup><filePath>[HKEY_LOCAL_MACHINE\\SOFTWARE\\EA Games\\G\\Install Dir]__Installer\\Touchup.exe</filePath></touchup>\
+                   <launcher><filePath>[HKEY_LOCAL_MACHINE\\SOFTWARE\\EA Games\\G\\Install Dir]Game.exe</filePath></launcher></a>";
+        assert_eq!(ea_exe_from_xml(xml, &t), Some(t.join("Game.exe")));
+        assert_eq!(ea_exe_from_xml("<a/>", &t), None);
+        let _ = std::fs::remove_dir_all(&t);
     }
 
     #[test]

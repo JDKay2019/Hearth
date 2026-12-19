@@ -317,6 +317,8 @@ struct App {
     launch_fx: Option<launchfx::Fx>,
     /// A game being started: when it is up, and its window brought to the front (launchwatch.rs).
     launch_watch: Option<launchwatch::Watch>,
+    /// The running game's folder (appid, folder): Steam games' comes from their manifest.
+    run_dir: Option<(u32, Option<std::path::PathBuf>)>,
     launch_style: u8,
     /// The splash screen style (splash::STYLES), and when a preview of it started.
     splash_style: u8,
@@ -629,6 +631,7 @@ impl App {
             live_rect: None,
             launch_fx: None,
             launch_watch: None,
+            run_dir: None,
             launch_style: std::env::args().find_map(|a| a.strip_prefix("--launch-anim=").and_then(|v| v.parse().ok())).filter(|_| std::env::args().any(|a| a == "--windowed")).unwrap_or_else(prefs::launch_anim),
             splash_style: std::env::args().find_map(|a| a.strip_prefix("--splash=").and_then(|v| v.parse().ok())).filter(|_| std::env::args().any(|a| a == "--windowed")).unwrap_or_else(prefs::splash_style),
             splash_preview: None,
@@ -653,6 +656,7 @@ impl App {
             ghost: false,
             prompt_setting: prefs::prompts(),
             keys_last: false,
+            settings: SettingsState { dl: { let p = downloads::load(); downloads::set_limit_kbps(downloads::LIMITS[p.limit as usize].1); p }, ..Default::default() },
             ach_popup: prefs::ach_popup(),
             high_contrast: { let on = prefs::high_contrast(); theme::set_high_contrast(on); on },
             reduce_motion: { let on = prefs::reduce_motion(); theme::set_reduce_motion(on); on },
@@ -662,7 +666,6 @@ impl App {
             sounds_on: { let on = prefs::sounds(); sound::set_on(on); on },
             accent_now: [255.0, 122.0, 61.0],
             hdr_noted: false,
-            settings: SettingsState { dl: { let p = downloads::load(); downloads::set_limit_kbps(downloads::LIMITS[p.limit as usize].1); p }, ..Default::default() },
             ov_closing: None,
             ov_last: None,
             ov_opened: Instant::now(),

@@ -3,6 +3,27 @@
 use super::*;
 
 impl App {
+    /// The running game's folder, to find its window: a Steam game's comes from
+    /// its app manifest (its Game has none), looked up once per game.
+    pub(crate) fn running_dir(&mut self) -> Option<std::path::PathBuf> {
+        let running = self.running.load(Ordering::Relaxed);
+        if running == 0 {
+            return None;
+        }
+        if let Some((id, d)) = &self.run_dir {
+            if *id == running {
+                return d.clone();
+            }
+        }
+        let dir = self.all_games.iter().find(|g| g.appid == running).and_then(|g| match g.launch {
+            library::Launch::Steam(id) => library::steam_game_dir(id),
+            _ => g.dir.clone(),
+        });
+        let dir = dir.filter(|d| !launchers::is_launcher_dir(d, &launchers::launcher_dirs()));
+        self.run_dir = Some((running, dir.clone()));
+        dir
+    }
+
     /// Back to the running game: the window the Xbox button left, else one from
     /// the game's folder. It is never started again from here: asking the launcher
     /// for a game that is closing or still loading gave a second copy of it.
@@ -18,7 +39,7 @@ impl App {
         }
         // The live picture goes before the game is back in front.
         self.live.hide();
-        let dir = self.all_games.iter().find(|g| g.appid == running).and_then(|g| g.dir.clone());
+        let dir = self.running_dir();
         let left = remote::GAME_WINDOW.load(Ordering::Relaxed);
         let alive = left != 0 && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsWindow(left as _) } != 0;
         match if alive { Some(left) } else { live::game_window(dir.as_deref(), 0) } {
@@ -46,7 +67,8 @@ impl App {
             self.toast(format!("Test run: would take a screenshot of {name}"));
             return;
         }
-        let window = live::game_window(game.and_then(|g| g.dir.as_deref()), remote::GAME_WINDOW.load(Ordering::Relaxed));
+        let dir = self.running_dir();
+        let window = live::game_window(dir.as_deref(), remote::GAME_WINDOW.load(Ordering::Relaxed));
         screenshot::take(window.unwrap_or(0), name, delay);
     }
 
@@ -116,6 +138,10 @@ impl App {
         let changed = profiles::apply(&self.amd, &prof);
         if changed > 0 {
             self.profile_on = Some((g.appid, Instant::now(), false));
+            // A new screen mode: the home screen refits to it.
+            if prof.res.is_some() || prof.hz.is_some() {
+                self.refit = 2;
+            }
         }
         if launchers::launch(&g) {
             self.toast(if changed > 0 { format!("Starting {} with its game settings…", g.name) } else { format!("Starting {}…", g.name) });
@@ -133,15 +159,16 @@ impl App {
         } else {
             self.launch_fx = None;
             self.launch_watch = None;
+            // Nothing started: its settings go back now, not after the wait.
+            if profiles::pending().is_some() && profiles::restore(&self.amd) {
+                self.profile_on = None;
+                self.refit = 2;
+            }
             self.toast(format!("Couldn't reach {}", launchers::Launcher::of(g.source).app_name()));
         }
     }
 
     /// The Resume card beside the running game's logo: a live picture of the
-            // A new screen mode: the home screen refits to it.
-            if prof.res.is_some() || prof.hz.is_some() {
-                self.refit = 2;
-            }
     /// game (filled in by live_tick), "Resume" and how long it has been played.
     /// Returns the picture's box.
     pub(crate) fn resume_card(&mut self, ui: &egui::Ui, p: &Painter, g: &Game, screen: Rect, s: f32) -> Rect {
@@ -159,11 +186,6 @@ impl App {
         // Beside it: Resume, and the play time.
         let x = frame.right() + 32.0 * s;
         let y = frame.top() + 40.0 * s;
-            // Nothing started: its settings go back now, not after the wait.
-            if profiles::pending().is_some() && profiles::restore(&self.amd) {
-                self.profile_on = None;
-                self.refit = 2;
-            }
         let resume = p.text(Pos2::new(x, y), Align2::LEFT_CENTER, "Resume", FontId::new(44.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
         let name = files::fit(p, &g.name, &FontId::proportional(24.0 * s), screen.right() - x - theme::MARGIN * s);
         let named = p.text(Pos2::new(x, resume.bottom() + 20.0 * s), Align2::LEFT_CENTER, name, FontId::proportional(24.0 * s), theme::text_soft());
@@ -214,8 +236,7 @@ impl App {
             ctx.request_repaint_after(Duration::from_secs(1));
             return;
         }
-        let running = self.running.load(Ordering::Relaxed);
-        let dir = self.all_games.iter().find(|g| g.appid == running).and_then(|g| g.dir.clone());
+        let dir = self.running_dir();
         let Some(w) = self.live.window(dir.as_deref(), remote::GAME_WINDOW.load(Ordering::Relaxed)) else {
             self.live.hide();
             return;
@@ -333,6 +354,10 @@ impl App {
             launchwatch::Step::Wait => {}
             launchwatch::Step::Up(why) => {
                 system::log(&format!("launch: {name} is up after {secs:.1} s ({why})"));
+                if let (false, Some(g)) = (self.dry_run, look.game_window) {
+                    // Resume and the live picture find it by this when the folder is unknown.
+                    remote::GAME_WINDOW.store(g, Ordering::Relaxed);
+                }
                 self.end_fx(why);
             }
             launchwatch::Step::Front(h) => {
@@ -341,6 +366,7 @@ impl App {
                     system::log(&format!("launch: dry run: would bring {name}'s window {h:#x} in front of {what}"));
                 } else {
                     system::log(&format!("launch: {name}'s window {h:#x} was behind {what}; brought to the front"));
+                    remote::GAME_WINDOW.store(h, Ordering::Relaxed);
                     self.live.hide();
                     shell::switch_to(h);
                 }

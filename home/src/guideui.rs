@@ -188,6 +188,7 @@ impl App {
             return;
         }
         let running = self.guide.game;
+        let dir = if self.running.load(Ordering::Relaxed) == running { self.running_dir() } else { None };
         let game = self.all_games.iter().find(|g| g.appid == running);
         let name = game.map_or_else(|| "an unknown game".to_string(), |g| g.name.clone());
         let launcher = game.map(|g| launchers::Launcher::of(g.source).name()).unwrap_or_default();
@@ -195,7 +196,7 @@ impl App {
         unlocked.sort_by(|a, b| b.0.cmp(&a.0));
         let unlocked: Vec<String> = unlocked.into_iter().take(8).map(|(_, n)| n).collect();
         let window = if shot && !self.dry_run {
-            let found = live::game_window(game.and_then(|g| g.dir.as_deref()), remote::GAME_WINDOW.load(Ordering::Relaxed));
+            let found = live::game_window(dir.as_deref().or(game.and_then(|g| g.dir.as_deref())), remote::GAME_WINDOW.load(Ordering::Relaxed));
             // Without a window the whole screen would be sent: rather not.
             let Some(w) = found.filter(|w| *w != 0) else {
                 self.toast("The game has no window to take a screenshot of".into());
