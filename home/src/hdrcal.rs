@@ -557,7 +557,7 @@ fn user_default(d: &Display) -> String {
     String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name, n) })
 }
 
-/// Test with the owner's consent (`--hdr-test`): apply a profile 10 nits under
+/// Test with the user's consent (`--hdr-test`): apply a profile 10 nits under
 /// the current values, log whether Windows takes it, then restore the
 /// previous HDR default.
 pub fn test_cycle() {

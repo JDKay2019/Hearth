@@ -16,7 +16,7 @@ pub enum Charge {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PadBat {
-    /// Slot 1-4, as the owner counts the pads.
+    /// Slot 1-4, as the user counts the pads.
     pub slot: u8,
     pub charge: Charge,
 }

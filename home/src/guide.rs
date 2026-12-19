@@ -1,5 +1,5 @@
 //! The AI game guide: which provider and model answer (chosen in Settings ›
-//! AI guide; there are no defaults), the owner's API keys (encrypted for this
+//! AI guide; there are no defaults), the user's API keys (encrypted for this
 //! Windows user), and one streamed question over curl.
 //!
 //! A key is never logged, never put on a command line and never in home.ini:

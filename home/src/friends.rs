@@ -1,5 +1,5 @@
 //! Steam friends: who is online and what they are playing, from Steam's Web
-//! API (ISteamUser/GetFriendList and GetPlayerSummaries) with the owner's own
+//! API (ISteamUser/GetFriendList and GetPlayerSummaries) with the user's own
 //! Web API key. The key is typed in on the Friends page and kept encrypted for
 //! this Windows user (DPAPI) in `%LOCALAPPDATA%\Hearth\steam-key.bin`.
 //!

@@ -21,7 +21,7 @@
 param([switch]$RemoveData)
 
 $ErrorActionPreference = 'Continue'
-$AppId     = '{336915C0-698E-4C61-8FAD-CB2BF13B79A6}_is1'
+$AppId     = '{7B1E4C52-3A9D-4F68-8E21-5D0C9A6B3F14}_is1'
 $InstallDir = $PSScriptRoot
 $Exe       = Join-Path $InstallDir 'hearth.exe'
 $MachineDir = Join-Path $env:ProgramData 'Hearth'

@@ -267,7 +267,6 @@ This builds `hearth.exe` (the session manager, in `src/`) and
 `hearth-home.exe` (the home screen, in `home/`, built with eframe and egui).
 The installer is written to `dist\Hearth-Setup-<version>.exe`;
 `installer\Make-Portable.ps1` makes the portable zip from the same build.
-`SPEC.md` and `SPEC-v2.md` are the early design notes.
 
 ## More
 

@@ -857,7 +857,7 @@ fn main() -> eframe::Result {
     hearth_migrate();
     let _ = system::START.set(Instant::now());
     std::panic::set_hook(Box::new(|info| system::log(&format!("PANIC: {info}"))));
-    // With the owner's consent: apply a profile 10 nits under the current one, log, restore.
+    // With the user's consent: apply a profile 10 nits under the current one, log, restore.
     if std::env::args().any(|a| a == "--hdr-test") {
         hdrcal::test_cycle();
         return Ok(());

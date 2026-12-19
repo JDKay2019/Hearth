@@ -3,7 +3,7 @@
 //! Steam's own web chat (steamcommunity.com/chat) runs in a WebView2 that is
 //! never shown: it holds the connection to Steam, the sign-in and the message
 //! history. A small script injected into it reports friends and messages here
-//! (as JSON, over the WebView's IPC channel) and sends what the owner types.
+//! (as JSON, over the WebView's IPC channel) and sends what the user types.
 //! Signing in happens on Steam's own sign-in page in the same hidden view: the
 //! script reads the QR code image Steam draws (one pixel a square), and the
 //! home screen draws it again, to scan with the Steam mobile app. No password, token or

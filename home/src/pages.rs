@@ -40,7 +40,7 @@ pub(crate) enum Page {
     /// Open now: the running game and open app windows; then one of them.
     OpenNow,
     OpenOne,
-    /// Steam friends (the owner's Web API key), then one friend.
+    /// Steam friends (the user's Web API key), then one friend.
     Friends,
     Friend,
     /// Settings › Launchers › GOG account; a GOG download's options.

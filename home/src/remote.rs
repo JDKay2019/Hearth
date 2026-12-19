@@ -195,7 +195,7 @@ const BROWSERS: &[&str] = &["msedge.exe", "chrome.exe", "brave.exe", "firefox.ex
 const OWN_CONTROLLER: &[&str] = &["xboxpcapp.exe", "xboxpcappce.exe", "xbox.exe", "gamebar.exe", "gamebarftserver.exe"];
 
 /// Does the controller become a mouse over this app? Yes, unless it handles
-/// the controller itself (the built-in list, `off`) and the owner hasn't said
+/// the controller itself (the built-in list, `off`) and the user hasn't said
 /// otherwise (`on`). `off` and `on` are lower-case exe names.
 fn pointer_for(exe: &str, off: &[String], on: &[String]) -> bool {
     if on.iter().any(|x| x == exe) {
@@ -208,7 +208,7 @@ fn exe_list(v: &str) -> Vec<String> {
     v.split([';', ',']).map(|x| x.trim().to_ascii_lowercase()).filter(|x| !x.is_empty()).collect()
 }
 
-/// The owner's two lists from home.ini, re-read every few seconds.
+/// The user's two lists from home.ini, re-read every few seconds.
 fn pointer_lists() -> (Vec<String>, Vec<String>) {
     static CACHE: Mutex<Option<(Instant, Vec<String>, Vec<String>)>> = Mutex::new(None);
     let mut c = CACHE.lock().unwrap();
@@ -753,8 +753,8 @@ mod tests {
         let none: Vec<String> = Vec::new();
         assert!(pointer_for("notepad.exe", &none, &none), "plain apps get the pointer");
         assert!(!pointer_for("xboxpcapp.exe", &none, &none), "the Xbox app takes the controller itself");
-        assert!(!pointer_for("foo.exe", &exe_list("Foo.exe; bar.exe"), &none), "owner's off list");
-        assert!(pointer_for("xboxpcapp.exe", &none, &exe_list("XboxPcApp.exe")), "owner's on list wins");
+        assert!(!pointer_for("foo.exe", &exe_list("Foo.exe; bar.exe"), &none), "user's off list");
+        assert!(pointer_for("xboxpcapp.exe", &none, &exe_list("XboxPcApp.exe")), "user's on list wins");
         assert_eq!(exe_list(" A.exe ;; b.exe,"), vec!["a.exe", "b.exe"]);
     }
 }
