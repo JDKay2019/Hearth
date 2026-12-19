@@ -303,6 +303,11 @@ impl App {
             }
             return;
         }
+        if let PromptKind::NewCollection(id) = pr.kind {
+            self.close_prompt();
+            self.new_collection(&pr.text, id);
+            return;
+        }
         if let PromptKind::GameName(id) = pr.kind {
             self.close_prompt();
             if !pr.text.trim().is_empty() {
@@ -340,7 +345,7 @@ impl App {
         let (from, to) = match &pr.kind {
             PromptKind::Rename(path) => (Some(path.clone()), path.with_file_name(&name)),
             PromptKind::NewFolder(dir) => (None, dir.join(&name)),
-            PromptKind::Net(_) | PromptKind::StoreSearch | PromptKind::SteamKey | PromptKind::ChatMessage(_) | PromptKind::LibrarySearch | PromptKind::GameName(_) | PromptKind::GuideAsk | PromptKind::GuideKey => return,
+            PromptKind::Net(_) | PromptKind::StoreSearch | PromptKind::SteamKey | PromptKind::ChatMessage(_) | PromptKind::LibrarySearch | PromptKind::GameName(_) | PromptKind::NewCollection(_) | PromptKind::GuideAsk | PromptKind::GuideKey => return,
         };
         if from.as_ref() == Some(&to) {
             return;
@@ -391,6 +396,7 @@ impl App {
             PromptKind::ChatMessage(_) => "Write a message",
             PromptKind::LibrarySearch => "Find a game",
             PromptKind::GameName(_) => "Game name",
+            PromptKind::NewCollection(_) => "Collection name",
             PromptKind::GuideAsk => "Ask the guide",
             PromptKind::GuideKey => "API key",
             PromptKind::StoreSearch => match self.shop {

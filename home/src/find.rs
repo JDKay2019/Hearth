@@ -51,16 +51,25 @@ pub enum Sort {
     Recent,
     Name,
     Store,
+    /// Most play time first (Steam's count or Hearth's own log).
+    Played,
+    /// Longest since played first (never played last).
+    Neglected,
+    /// Biggest on disk first.
+    Size,
 }
 
 impl Sort {
-    pub const ALL: [Sort; 3] = [Sort::Recent, Sort::Name, Sort::Store];
+    pub const ALL: [Sort; 6] = [Sort::Recent, Sort::Name, Sort::Store, Sort::Played, Sort::Neglected, Sort::Size];
 
     pub fn name(self) -> &'static str {
         match self {
             Sort::Recent => "Recently played",
             Sort::Name => "Name (A\u{2013}Z)",
             Sort::Store => "Store",
+            Sort::Played => "Most played",
+            Sort::Neglected => "Longest unplayed",
+            Sort::Size => "Size on disk",
         }
     }
 
@@ -69,6 +78,9 @@ impl Sort {
             Sort::Recent => "recent",
             Sort::Name => "name",
             Sort::Store => "store",
+            Sort::Played => "played",
+            Sort::Neglected => "neglected",
+            Sort::Size => "size",
         }
     }
 
@@ -156,13 +168,17 @@ fn sort_name(name: &str) -> String {
 }
 
 /// Put a row in order: installed games first, then by `sort`. `store` gives a
-/// game's launcher's place in the list of launchers.
-pub fn order(games: &mut [Game], sort: Sort, store: impl Fn(&Game) -> usize) {
+/// game's launcher's place in the list of launchers; `metric` the minutes played
+/// (Most played) or the bytes on disk (Size).
+pub fn order(games: &mut [Game], sort: Sort, store: impl Fn(&Game) -> usize, metric: impl Fn(&Game) -> u64) {
     games.sort_by(|a, b| {
         b.installed.cmp(&a.installed).then_with(|| match sort {
             Sort::Recent => b.last_played.cmp(&a.last_played).then_with(|| sort_name(&a.name).cmp(&sort_name(&b.name))),
             Sort::Name => sort_name(&a.name).cmp(&sort_name(&b.name)),
             Sort::Store => store(a).cmp(&store(b)).then_with(|| b.last_played.cmp(&a.last_played)).then_with(|| sort_name(&a.name).cmp(&sort_name(&b.name))),
+            Sort::Played | Sort::Size => metric(b).cmp(&metric(a)).then_with(|| sort_name(&a.name).cmp(&sort_name(&b.name))),
+            // Played long ago first; the never-played go last, by name.
+            Sort::Neglected => (a.last_played == 0).cmp(&(b.last_played == 0)).then_with(|| a.last_played.cmp(&b.last_played)).then_with(|| sort_name(&a.name).cmp(&sort_name(&b.name))),
         })
     });
 }
@@ -200,6 +216,23 @@ mod tests {
             assert_eq!(Sort::from_key(s.key()), s);
         }
         assert_eq!(Sort::from_key("nonsense"), Sort::Recent);
-        assert_eq!(step(&Sort::ALL, Sort::Recent, -1), Sort::Store);
+        assert_eq!(step(&Sort::ALL, Sort::Recent, -1), Sort::Size);
+    }
+
+    fn g(name: &str, last: u64, id: u32) -> Game {
+        use crate::library::{Launch, Source};
+        Game { appid: id, source: Source::Steam, launch: Launch::Steam(id), dir: None, name: name.into(), last_played: last, needs_update: false, header: None, cover: None, hero: None, logo: None, installed: true }
+    }
+
+    #[test]
+    fn new_orders() {
+        let names = |v: &[Game]| v.iter().map(|g| g.name.clone()).collect::<Vec<_>>();
+        let mut v = vec![g("B", 50, 2), g("A", 0, 1), g("C", 10, 3)];
+        order(&mut v, Sort::Neglected, |_| 0, |_| 0);
+        assert_eq!(names(&v), ["C", "B", "A"]);
+        order(&mut v, Sort::Played, |_| 0, |g| [0, 5, 90, 40][g.appid as usize]);
+        assert_eq!(names(&v), ["B", "C", "A"]);
+        order(&mut v, Sort::Size, |_| 0, |g| if g.appid == 1 { 9 } else { 1 });
+        assert_eq!(names(&v), ["A", "B", "C"]);
     }
 }

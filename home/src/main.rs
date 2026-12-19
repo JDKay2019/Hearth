@@ -5,6 +5,8 @@
 
 mod art;
 mod find;
+mod lists;
+mod listui;
 mod cpu;
 mod launchfx;
 mod launchwatch;
@@ -126,6 +128,8 @@ enum PromptKind {
     LibrarySearch,
     /// A new name for a game in Your games.
     GameName(u32),
+    /// A new collection (the game it is made for goes in it; 0 = none).
+    NewCollection(u32),
     /// A question for the AI guide.
     GuideAsk,
     /// The AI guide's API key (hidden as it is typed).
@@ -196,6 +200,10 @@ struct SettingsState {
     dl: downloads::Policy,
     dl_rows: Vec<downloads::Row>,
     notif_rows: Vec<notifs::Entry>,
+    /// Lists page: (name, games in it, is a smart list, its row id). Game collections page: (name, the game is in it). Play time page: (label, value, heading).
+    list_rows: Vec<(String, usize, bool, lists::ListId)>,
+    col_rows: Vec<(String, bool)>,
+    stat_rows: Vec<(String, String, bool)>,
     /// Remote play page: what is installed and running (looked up when it opens).
     rp: remoteplay::Status,
     /// Power page: hibernation is turned on in Windows (read when it opens).
@@ -287,7 +295,7 @@ struct Card {
 }
 
 /// A home-screen row: (Recent, Favourites, a launcher, Not installed).
-pub(crate) type Tab = (bool, bool, Option<launchers::Launcher>, bool);
+pub(crate) type Tab = (bool, bool, Option<launchers::Launcher>, bool, lists::ListId);
 
 struct App {
     games: Vec<Game>,
@@ -418,6 +426,10 @@ struct App {
     /// The game last selected in each row, to come back to it.
     row_sel: HashMap<Tab, u32>,
     favs: std::collections::HashSet<u32>,
+    /// A collection or smart list is the current row (0 = none).
+    list_tab: lists::ListId,
+    /// Your collections.
+    collections: Vec<lists::Collection>,
     /// Find games (Y): the search, All games' contents, the order.
     find: find::State,
     /// Games hidden from the library.
@@ -673,6 +685,8 @@ impl App {
             missing_tab: false,
             row_sel: HashMap::new(),
             favs: prefs::favourites(),
+            list_tab: 0,
+            collections: lists::load(),
             find: find::State::load(),
             hidden: prefs::hidden(),
             cols: 6,

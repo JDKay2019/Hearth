@@ -221,7 +221,7 @@ pub(crate) fn root() -> PathBuf {
     PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Pictures").join("Hearth")
 }
 
-fn folder(game: &str) -> PathBuf {
+pub(crate) fn folder(game: &str) -> PathBuf {
     root().join(folder_name(game))
 }
 

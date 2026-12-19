@@ -311,19 +311,26 @@ fn cstr(b: &[u8], p: &mut usize) -> String {
     s
 }
 
-/// common/name and common/type from one app's binary key-values in appinfo.vdf.
+/// common/name and common/type.
 fn kv_name_type(d: &[u8], strings: Option<&[String]>) -> (Option<String>, Option<String>) {
+    let mut f = kv_common(d, strings, &["name", "type"]).into_iter();
+    (f.next().flatten(), f.next().flatten())
+}
+
+/// The wanted string keys of "common" (name, type, controller_support ...) from
+/// one app's binary key-values in appinfo.vdf, in the order asked.
+fn kv_common(d: &[u8], strings: Option<&[String]>, keys: &[&str]) -> Vec<Option<String>> {
     let (mut p, mut depth, mut in_common) = (0usize, 0usize, false);
-    let (mut name, mut ty) = (None, None);
-    while p < d.len() && (name.is_none() || ty.is_none()) {
+    let mut found: Vec<Option<String>> = vec![None; keys.len()];
+    while p < d.len() && found.iter().any(|f| f.is_none()) {
         let t = d[p];
         p += 1;
         if t == 8 || t == 11 {
             if depth == 0 {
                 break;
             }
-            if depth == 2 {
-                in_common = false;
+            if depth == 2 && in_common {
+                break; // the end of "common"
             }
             depth -= 1;
             continue;
@@ -346,10 +353,8 @@ fn kv_name_type(d: &[u8], strings: Option<&[String]>) -> (Option<String>, Option
             1 => {
                 let v = cstr(d, &mut p);
                 if in_common && depth == 2 {
-                    if key == "name" {
-                        name = Some(v);
-                    } else if key == "type" {
-                        ty = Some(v);
+                    if let Some(i) = keys.iter().position(|k| *k == key) {
+                        found[i] = Some(v);
                     }
                 }
             }
@@ -364,11 +369,11 @@ fn kv_name_type(d: &[u8], strings: Option<&[String]>) -> (Option<String>, Option
             _ => break,
         }
     }
-    (name, ty)
+    found
 }
 
-/// (appid, name, type) for the wanted apps in Steam's appcache\appinfo.vdf.
-fn appinfo(b: &[u8], want: &HashSet<u32>) -> Vec<(u32, String, String)> {
+/// `read` of each wanted app's key-values in Steam's appcache\appinfo.vdf.
+fn appinfo<T>(b: &[u8], want: &HashSet<u32>, read: &dyn Fn(&[u8], Option<&[String]>) -> Option<T>) -> Vec<(u32, T)> {
     let mut out = Vec::new();
     let Some(magic) = u32_at(b, 0) else { return out };
     let (mut pos, strings): (usize, Option<Vec<String>>) = match magic {
@@ -390,8 +395,8 @@ fn appinfo(b: &[u8], want: &HashSet<u32>) -> Vec<(u32, String, String)> {
         let end = (pos + 8 + size as usize).min(b.len());
         // After the size: state, last update, token, sha1, change number, sha1 (60 bytes).
         if want.contains(&appid) && pos + 68 < end {
-            if let (Some(n), Some(t)) = kv_name_type(&b[pos + 68..end], strings.as_deref()) {
-                out.push((appid, n, t));
+            if let Some(t) = read(&b[pos + 68..end], strings.as_deref()) {
+                out.push((appid, t));
             }
         }
         pos = end;
@@ -402,7 +407,7 @@ fn appinfo(b: &[u8], want: &HashSet<u32>) -> Vec<(u32, String, String)> {
 /// Newer Steam clients split appinfo into appcache/appinfo/appinfo_NN.vdf
 /// (magic 0x0756442A): a header, a table of 80-byte entries (app id at +8, size
 /// at +16), the key-name table, then each app's 20-byte hash and key-values.
-fn appinfo_shard(b: &[u8], want: &HashSet<u32>) -> Vec<(u32, String, String)> {
+fn appinfo_shard<T>(b: &[u8], want: &HashSet<u32>, read: &dyn Fn(&[u8], Option<&[String]>) -> Option<T>) -> Vec<(u32, T)> {
     let mut out = Vec::new();
     if u32_at(b, 0) != Some(0x0756_442A) {
         return out;
@@ -421,13 +426,31 @@ fn appinfo_shard(b: &[u8], want: &HashSet<u32>) -> Vec<(u32, String, String)> {
         let (Some(appid), Some(size)) = (u32_at(b, e + 8), u32_at(b, e + 16)) else { break };
         let end = (pos + size as usize).min(b.len());
         if want.contains(&appid) && pos + 20 < end {
-            if let (Some(name), Some(t)) = kv_name_type(&b[pos + 20..end], Some(&strings)) {
-                out.push((appid, name, t));
+            if let Some(t) = read(&b[pos + 20..end], Some(&strings)) {
+                out.push((appid, t));
             }
         }
         pos = end;
     }
     out
+}
+
+/// `read` for the wanted apps, from the single appinfo.vdf or the newer sharded cache.
+fn appinfo_all<T>(root: &Path, want: &HashSet<u32>, read: &dyn Fn(&[u8], Option<&[String]>) -> Option<T>) -> Vec<(u32, T)> {
+    match fs::read(root.join("appcache").join("appinfo.vdf")) {
+        Ok(bytes) => appinfo(&bytes, want, read),
+        Err(_) => {
+            let Ok(rd) = fs::read_dir(root.join("appcache").join("appinfo")) else { return Vec::new() };
+            rd.flatten().filter_map(|e| fs::read(e.path()).ok()).flat_map(|b| appinfo_shard(&b, want, read)).collect()
+        }
+    }
+}
+
+/// Which of these Steam games say they work with a controller (full or partial support).
+pub fn steam_controller_support(ids: &HashSet<u32>) -> HashSet<u32> {
+    let Some(root) = steam_root() else { return HashSet::new() };
+    let read = |d: &[u8], s: Option<&[String]>| kv_common(d, s, &["controller_support"]).into_iter().next().flatten();
+    appinfo_all(&root, ids, &read).into_iter().filter(|(_, v)| v.eq_ignore_ascii_case("full") || v.eq_ignore_ascii_case("partial")).map(|(id, _)| id).collect()
 }
 
 /// Steam games in your library that aren't installed: the apps Steam keeps
@@ -439,16 +462,14 @@ pub fn steam_owned(installed: &HashSet<u32>) -> Vec<Game> {
         .map(|rd| rd.flatten().filter_map(|e| e.file_name().to_string_lossy().parse::<u32>().ok()).collect())
         .unwrap_or_default();
     let want: HashSet<u32> = want.into_iter().filter(|id| !installed.contains(id) && !HIDDEN_APPS.contains(id)).collect();
-    let found = match fs::read(root.join("appcache").join("appinfo.vdf")) {
-        Ok(bytes) => appinfo(&bytes, &want),
-        // No single file: the newer sharded cache.
-        Err(_) => {
-            let Ok(rd) = fs::read_dir(root.join("appcache").join("appinfo")) else { return Vec::new() };
-            rd.flatten().filter_map(|e| fs::read(e.path()).ok()).flat_map(|b| appinfo_shard(&b, &want)).collect()
-        }
+    let read = |d: &[u8], s: Option<&[String]>| match kv_name_type(d, s) {
+        (Some(n), Some(t)) => Some((n, t)),
+        _ => None,
     };
+    let found: Vec<(u32, (String, String))> = appinfo_all(&root, &want, &read);
     found
         .into_iter()
+        .map(|(id, (n, t))| (id, n, t))
         .filter(|(_, _, t)| t.eq_ignore_ascii_case("game"))
         // Betas and playtests: usually closed, and not installable any more.
         .filter(|(_, n, _)| {
@@ -550,6 +571,14 @@ mod owned_tests {
         d.extend(b"Game\0");
         d.extend([8, 8, 8]);
         assert_eq!(kv_name_type(&d, Some(&tab)), (Some("Half".into()), Some("Game".into())));
+    }
+
+    #[test]
+    #[ignore]
+    fn probe_controller_support() {
+        let ids: HashSet<u32> = scan_steam().iter().map(|g| g.appid).collect();
+        let pad = steam_controller_support(&ids);
+        println!("installed {} games, with controller support {}", ids.len(), pad.len());
     }
 
     #[test]

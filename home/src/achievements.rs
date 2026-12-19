@@ -361,6 +361,13 @@ fn steam_minutes(text: &str, appid: u32) -> Option<u64> {
     None
 }
 
+/// Steam's play minutes for every game, from the most recent account's localconfig.vdf.
+pub fn steam_playtimes() -> std::collections::HashMap<u32, u64> {
+    let Some(root) = library::steam_root() else { return Default::default() };
+    let Some(acc) = steam_accounts(&root).into_iter().next() else { return Default::default() };
+    std::fs::read_to_string(root.join("userdata").join(acc).join("config").join("localconfig.vdf")).map(|t| crate::lists::playtimes(&t)).unwrap_or_default()
+}
+
 /// Play time and (unlocked, total) achievements from local files only: no downloads.
 pub fn brief(g: &Game) -> (Option<u64>, Option<(usize, usize)>) {
     let info = match &g.launch {

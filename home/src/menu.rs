@@ -168,6 +168,15 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                     (format!("{name} \u{00B7} {}", line.unwrap_or_default()), theme::TEXT_MUTED)
                 }),
                 (Page::Notifications, _) => Some((self.settings.notif_rows.get(m.sel).map_or("What was shown over a game or as a toast".to_string(), |e| e.text.clone()), theme::TEXT_MUTED)),
+                (Page::Lists, _) => {
+                    let item = page_items(m.page, &self.qs, &self.netui, &self.settings).get(m.sel).map(|i| i.action);
+                    let hint = match item {
+                        Some(Action::ListOpen(i)) => self.settings.list_rows.get(i as usize).map(|r| lists::Smart::of(r.3).map_or("Made by you: add games from a game's Options", |s| s.hint())),
+                        _ => None,
+                    };
+                    Some((hint.unwrap_or("Rows on the home screen: smart lists fill themselves").to_string(), theme::TEXT_MUTED))
+                }
+                (Page::PlayTime, _) => Some(("Counted from the games started in Hearth; Steam's own total is used for the overall list".to_string(), theme::TEXT_MUTED)),
                 (Page::Downloads, _) => Some(match downloads::hold() {
                     Some(h) => (downloads::held_note(h, &self.settings.dl), theme::WARN),
                     None => ("Hearth's installs; Steam's own downloads are shown only".to_string(), theme::TEXT_MUTED),
@@ -521,6 +530,11 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
             Page::NetIp => self.netui.draft = netui::adapter(&self.qs, self.netui.adapter).map(netui::Draft::from),
             Page::Audio => self.read_audio(),
             Page::Power => self.settings.hib_ok = system::hibernate_enabled(),
+            Page::Lists | Page::ListDelete | Page::GameCollections | Page::PlayTime => {
+                // (the page is not open yet: the rows of Play time are read once it is)
+                self.menu = Some(Menu::at(page, 0));
+                self.refresh_list_pages();
+            }
             Page::RemotePlay => self.settings.rp = remoteplay::detect(&remoteplay::Real),
             Page::Cpu => {
                 self.cpu_pending.clear();

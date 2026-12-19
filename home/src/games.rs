@@ -163,6 +163,7 @@ impl App {
     /// New full list: keep the filter and, where possible, the selected game.
     pub(crate) fn set_games(&mut self, all: Vec<Game>) {
         self.all_games = all;
+        self.scan_facts();
         self.sections.set_games(self.all_games.iter().map(|g| g.name.as_str()));
         let own = self.all_games.iter().any(|g| g.source == library::Source::Own);
         self.chips = launchers::Launcher::ALL.into_iter().filter(|l| l.installed() || (*l == launchers::Launcher::Gog && gog::signed_in()) || (*l == launchers::Launcher::Own && own)).collect();
@@ -180,23 +181,32 @@ impl App {
         let hidden = &self.hidden;
         let (show, sort) = (self.find.show, self.find.sort);
         let store = |g: &Game| launchers::Launcher::ALL.iter().position(|l| *l == launchers::Launcher::of(g.source)).unwrap_or(99);
+        let facts = lists::facts();
+        let metric = |g: &Game| match sort {
+            find::Sort::Played => facts.minutes(g.appid),
+            find::Sort::Size => facts.size.get(&g.appid).copied().unwrap_or(0),
+            _ => 0,
+        };
+        let (list, now) = (self.list_tab, system::unix_now());
+        let cols = &self.collections;
         if self.find.searching() {
             // A search: one row of every game it finds, the best matches first.
             let q = self.find.search.clone();
             let mut found: Vec<Game> = self.all_games.iter().filter(|g| !hidden.contains(&g.appid) && find::rank(&g.name, &q).is_some()).cloned().collect();
-            find::order(&mut found, sort, store);
+            find::order(&mut found, sort, store, metric);
             found.sort_by_key(|g| find::rank(&g.name, &q));
             self.games = found;
         } else {
             self.games = self.all_games.iter().filter(|g| !hidden.contains(&g.appid)).filter(|g| match (&favs, f) {
+                _ if list != 0 => lists::member(list, g, cols, now, &facts),
                 (Some(fv), _) => fv.contains(&g.appid),
                 (None, None) if self.missing_tab => !g.installed,
                 (None, None) => show.wants(g, download(g).is_some()),
                 (None, Some(l)) => launchers::Launcher::of(g.source) == l,
             }).cloned().collect();
-            find::order(&mut self.games, sort, store);
+            find::order(&mut self.games, sort, store, metric);
         }
-        if self.recent_tab && !self.fav_tab && f.is_none() && !self.find.searching() {
+        if self.recent_tab && !self.fav_tab && f.is_none() && list == 0 && !self.find.searching() {
             // Recent games: the ones played, latest first (or what's installed, if none yet).
             let mut played: Vec<Game> = self.games.iter().filter(|g| g.last_played > 0).cloned().collect();
             if !played.is_empty() {
@@ -229,33 +239,42 @@ impl App {
         if self.find.searching() {
             return vec![self.cur_tab()]; // the results are the only row
         }
-        let mut tabs = vec![(true, false, None, false)];
+        let mut tabs = vec![(true, false, None, false, 0)];
         if !self.favs.is_empty() || self.fav_tab {
-            tabs.push((false, true, None, false));
+            tabs.push((false, true, None, false, 0));
         }
-        tabs.push((false, false, None, false));
+        // Your collections (once they hold a game), and the smart list being looked at.
+        tabs.extend(self.collections.iter().enumerate().filter(|(i, c)| !c.ids.is_empty() || self.list_tab == lists::Collection::id(*i)).map(|(i, _)| (false, false, None, false, lists::Collection::id(i))));
+        tabs.push((false, false, None, false, 0));
         if self.all_games.iter().any(|g| !g.installed && !self.hidden.contains(&g.appid)) {
-            tabs.push((false, false, None, true)); // games you own that are not installed: A installs
+            tabs.push((false, false, None, true, 0)); // games you own that are not installed: A installs
         }
-        tabs.extend(self.chips.iter().copied().map(|l| (false, false, Some(l), false)));
+        tabs.extend(self.chips.iter().copied().map(|l| (false, false, Some(l), false, 0)));
+        if lists::Smart::of(self.list_tab).is_some() {
+            tabs.push((false, false, None, false, self.list_tab));
+        }
         tabs
     }
 
     pub(crate) fn cur_tab(&self) -> Tab {
-        (self.recent_tab && !self.fav_tab && !self.missing_tab && self.filter.is_none(), self.fav_tab, if self.fav_tab || self.missing_tab { None } else { self.filter }, self.missing_tab && !self.fav_tab)
+        if self.list_tab != 0 {
+            return (false, false, None, false, self.list_tab);
+        }
+        (self.recent_tab && !self.fav_tab && !self.missing_tab && self.filter.is_none(), self.fav_tab, if self.fav_tab || self.missing_tab { None } else { self.filter }, self.missing_tab && !self.fav_tab, 0)
     }
 
     pub(crate) fn tab_name(&self, t: Tab) -> String {
         match t {
-            (true, _, _, _) => "Recent games".into(),
-            (_, true, _, _) => "Favourites".into(),
-            (_, _, None, true) => "Not installed".into(),
-            (_, _, None, false) => match self.find.show {
+            (_, _, _, _, l) if l != 0 => lists::list_name(l, &self.collections),
+            (true, _, _, _, _) => "Recent games".into(),
+            (_, true, _, _, _) => "Favourites".into(),
+            (_, _, None, true, _) => "Not installed".into(),
+            (_, _, None, false, _) => match self.find.show {
                 find::Show::Installed => "All games".into(),
                 find::Show::Everything => "All games you own".into(),
                 find::Show::NotInstalled => "Not installed".into(),
             },
-            (_, _, Some(l), _) => l.name().to_string(),
+            (_, _, Some(l), _, _) => l.name().to_string(),
         }
     }
 
@@ -277,7 +296,7 @@ impl App {
         if let Some(g) = self.games.get(self.sel) {
             self.row_sel.insert(cur, g.appid);
         }
-        (self.recent_tab, self.fav_tab, self.filter, self.missing_tab) = tabs[j];
+        (self.recent_tab, self.fav_tab, self.filter, self.missing_tab, self.list_tab) = tabs[j];
         self.sel = 0;
         self.games.clear(); // selection starts at the first game of the new row
         self.apply_filter();
@@ -302,6 +321,11 @@ impl App {
         }
         if let (false, library::Launch::Steam(_)) = (g.installed, &g.launch) {
             v.push(it("Install with SteamCMD", Action::GameSteamCmd));
+        }
+        v.push(it("Collections  \u{203A}", Action::Open(Page::GameCollections)));
+        let shots = App::shot_count(&g);
+        if shots > 0 {
+            v.push(Item { label: format!("Screenshots ({shots})").into(), action: Action::GameShots, confirm: false });
         }
         v.push(it("Hide game", Action::GameHide));
         v.push(it("Menu  \u{203A}", Action::Open(Page::Main)));

@@ -55,6 +55,13 @@ pub(crate) enum Page {
     Notifications,
     /// Menu › Remote play: the Sunshine host and the Moonlight client.
     RemotePlay,
+    /// Find games › Lists: the smart lists and your collections; deleting a collection.
+    Lists,
+    ListDelete,
+    /// A game's Options › Collections: which collections it is in.
+    GameCollections,
+    /// Menu › Play time: this week and month, most played, the latest sessions.
+    PlayTime,
     /// A game's Options (Menu on its card); Settings › Launchers › Hidden games;
     /// music playing in other apps (Quick settings, the overlay).
     GameOptions,
@@ -230,6 +237,14 @@ pub(crate) enum Action {
     /// Notifications: a row (informational), clear the list; Settings › Interface: achievement popups.
     NotifItem(u8),
     NotifClear,
+    /// Lists: open a row (index in `list_rows`), make a collection, delete one; a game's collections: put in / take out, a new one; Play time: a row; a game's screenshots.
+    ListOpen(u8),
+    ListNew,
+    ListDel(u8),
+    ColToggle(u8),
+    ColNew,
+    StatRow(u8),
+    GameShots,
     AchPopup,
     DlPausePlay,
     DlWindow,
@@ -372,7 +387,7 @@ impl Action {
 
     /// Rows that show a value on the right (adjustable ones, and status rows).
     pub(crate) fn shows_value(self) -> bool {
-        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::NotifItem(_) | Action::Hibernate | Action::RpSunshine | Action::RpMoonlight | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
+        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::NotifItem(_) | Action::ListOpen(_) | Action::ColToggle(_) | Action::StatRow(_) | Action::Hibernate | Action::RpSunshine | Action::RpMoonlight | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
     }
 }
 
@@ -446,6 +461,7 @@ pub(crate) const MAIN_ITEMS: &[Item] = &[
     it("Refresh library", Action::Refresh),
     it("Downloads  \u{203A}", Action::Open(Page::Downloads)),
     it("Notifications  \u{203A}", Action::Open(Page::Notifications)),
+    it("Play time  \u{203A}", Action::Open(Page::PlayTime)),
     it("Performance  \u{203A}", Action::Open(Page::Performance)),
     it("Settings  \u{203A}", Action::Open(Page::Settings)),
     it("Remote play  \u{203A}", Action::Open(Page::RemotePlay)),
@@ -768,6 +784,37 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
             v.push(it("Back", Action::Back));
             v
         }
+        Page::Lists => {
+            let mut v: Vec<Item> = vec![sec("Smart lists")];
+            v.extend(vs.list_rows.iter().enumerate().filter(|(_, r)| r.2).map(|(i, r)| row(r.0.clone(), Action::ListOpen(i as u8))));
+            v.push(sec("Your collections"));
+            v.extend(vs.list_rows.iter().enumerate().filter(|(_, r)| !r.2).map(|(i, r)| row(r.0.clone(), Action::ListOpen(i as u8))));
+            v.push(it("New collection", Action::ListNew));
+            if vs.list_rows.iter().any(|r| !r.2) {
+                v.push(it("Delete a collection  \u{203A}", Action::Open(Page::ListDelete)));
+            }
+            v.push(it("Back", Action::Back));
+            v
+        }
+        Page::ListDelete => {
+            let mut v: Vec<Item> = vs.list_rows.iter().enumerate().filter(|(_, r)| !r.2).map(|(i, r)| Item { label: r.0.clone().into(), action: Action::ListDel(i as u8), confirm: true }).collect();
+            v.push(it("Back", Action::Back));
+            v
+        }
+        Page::GameCollections => {
+            let mut v: Vec<Item> = vs.col_rows.iter().enumerate().map(|(i, r)| row(r.0.clone(), Action::ColToggle(i as u8))).collect();
+            v.push(it("New collection", Action::ColNew));
+            v.push(it("Back", Action::Back));
+            v
+        }
+        Page::PlayTime => {
+            let mut v: Vec<Item> = Vec::new();
+            for (i, r) in vs.stat_rows.iter().enumerate() {
+                v.push(if r.2 { row(r.0.clone(), Action::Caption) } else { row(r.0.clone(), Action::StatRow(i as u8)) });
+            }
+            v.push(it("Back", Action::Back));
+            v
+        }
         Page::GogDownload => {
             let active = vs.gog_pick.as_ref().and_then(|(id, _)| gog::status(id)).is_some_and(|p| p.active());
             vec![
@@ -815,7 +862,7 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
             v
         }
         Page::Library => {
-            let mut v = vec![it("Search", Action::LibSearch), it("Surprise me", Action::Surprise), it("All games shows", Action::LibShow), it("Sort by", Action::LibSort)];
+            let mut v = vec![it("Search", Action::LibSearch), it("Surprise me", Action::Surprise), it("Lists  \u{203A}", Action::Open(Page::Lists)), it("All games shows", Action::LibShow), it("Sort by", Action::LibSort)];
             if vs.guide_ready {
                 v.insert(2, it("Ask the guide to pick", Action::GuidePick));
             }
@@ -992,7 +1039,7 @@ pub(crate) fn items(page: Page)
         Page::Wifi | Page::Bluetooth | Page::BtPair | Page::Network | Page::NetAdapter | Page::NetIp | Page::NetSaved | Page::NetSavedOne | Page::TileMove => &[],
         Page::TileOptions => TILE_ITEMS,
         Page::Friends | Page::Friend => &[],
-        Page::Downloads | Page::Notifications | Page::RemotePlay | Page::Power | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
+        Page::Downloads | Page::Notifications | Page::Lists | Page::ListDelete | Page::GameCollections | Page::PlayTime | Page::RemotePlay | Page::Power | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
         Page::GogAccount => GOG_ACCOUNT_ITEMS,
         Page::SteamAccount => STEAM_ACCOUNT_ITEMS,
         Page::Main => MAIN_ITEMS,
@@ -1055,6 +1102,10 @@ pub(crate) fn title(page: Page) -> &'static str {
         Page::SteamDownload => "Install",
         Page::Downloads => "Downloads",
         Page::Notifications => "Notifications",
+        Page::Lists => "Lists",
+        Page::ListDelete => "Delete a collection",
+        Page::GameCollections => "Collections",
+        Page::PlayTime => "Play time",
         Page::RemotePlay => "Remote play",
         Page::GogDownload => "Install",
         Page::GameOptions => "Options",
@@ -1086,6 +1137,10 @@ pub(crate) fn parent(page: Page) -> Option<Page> {
         Page::SteamDownload => None,
         Page::Downloads => Some(Page::Main),
         Page::Notifications => Some(Page::Main),
+        Page::PlayTime => Some(Page::Main),
+        Page::Lists => Some(Page::Library),
+        Page::ListDelete => Some(Page::Lists),
+        Page::GameCollections => Some(Page::GameOptions),
         Page::RemotePlay => Some(Page::Main),
         Page::GogDownload => None,
         Page::GameOptions => None,

@@ -152,6 +152,7 @@ impl App {
             self.filter = None;
             self.fav_tab = false;
             self.missing_tab = false;
+            self.list_tab = 0;
             self.games.clear();
             self.apply_filter();
         }

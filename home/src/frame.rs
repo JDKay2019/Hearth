@@ -155,7 +155,13 @@ impl eframe::App for App {
         }
         self.power_events();
         self.profile_tick(running);
+        if lists::take_dirty() {
+            self.apply_filter();
+        }
         if running != self.last_running {
+            if let Some((id, at)) = self.play_since.take() {
+                self.log_session(id, at.elapsed());
+            }
             self.play_since = (running != 0).then(|| (running, Instant::now()));
             if running != 0 && self.ach_popup && !self.dry_run {
                 self.ach_rx = Some(achwatch::watch(running, self.running.clone(), ctx.clone()));

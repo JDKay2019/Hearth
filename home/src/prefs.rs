@@ -7,6 +7,11 @@ fn dir() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Hearth"))
 }
 
+/// Hearth's data folder, for the lists' own files.
+pub fn data_dir() -> Option<PathBuf> {
+    dir()
+}
+
 fn ini() -> Option<PathBuf> {
     dir().map(|d| d.join("home.ini"))
 }

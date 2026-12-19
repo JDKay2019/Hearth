@@ -421,6 +421,8 @@ impl App {
                             }
                         }
                         a @ (Action::BtDevice(_) | Action::NetApply | Action::NetForget) => self.quick_action(a),
+                        a @ (Action::ListOpen(_) | Action::ListNew | Action::ListDel(_) | Action::ColToggle(_) | Action::ColNew | Action::GameShots) => self.list_action(a),
+                        Action::StatRow(_) => {}
                         a => self.run_action(a),
                     }
                 }
@@ -544,7 +546,8 @@ impl App {
                 if self.find.searching() {
                     self.clear_search();
                 }
-                if self.filter.is_some() || self.fav_tab || self.missing_tab || !self.recent_tab {
+                if self.filter.is_some() || self.fav_tab || self.missing_tab || !self.recent_tab || self.list_tab != 0 {
+                    self.list_tab = 0;
                     self.missing_tab = false;
                     self.filter = None;
                     self.fav_tab = false;
