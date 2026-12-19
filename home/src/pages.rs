@@ -49,6 +49,8 @@ pub(crate) enum Page {
     /// Settings › Launchers › Steam sign-in; a SteamCMD download's options.
     SteamAccount,
     SteamDownload,
+    /// Menu › Downloads: what is downloading, and when Hearth's downloads may run.
+    Downloads,
     /// A game's Options (Menu on its card); Settings › Launchers › Hidden games;
     /// music playing in other apps (Quick settings, the overlay).
     GameOptions,
@@ -213,6 +215,13 @@ pub(crate) enum Action {
     GogPause,
     GogResume,
     GogCancel,
+    /// Downloads: a row, hold while playing, the night window, the speed limit, pause / resume all.
+    DlItem(u8),
+    DlPausePlay,
+    DlWindow,
+    DlLimit,
+    DlPauseAll,
+    DlResumeAll,
     /// Settings › Network: an adapter in the list, a details row, an IP
     /// settings field (netui::F_*), Apply, a saved Wi-Fi network, and its
     /// "Connect automatically" and "Forget".
@@ -285,6 +294,9 @@ impl Action {
                 | Action::GuideServer
                 | Action::GuideWeb
                 | Action::GuideSpoilers
+                | Action::DlPausePlay
+                | Action::DlWindow
+                | Action::DlLimit
                 | Action::OvLayout
                 | Action::OvPos
                 | Action::OvSize
@@ -343,7 +355,7 @@ impl Action {
 
     /// Rows that show a value on the right (adjustable ones, and status rows).
     pub(crate) fn shows_value(self) -> bool {
-        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
+        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
     }
 }
 
@@ -415,6 +427,7 @@ pub(crate) const MAIN_ITEMS: &[Item] = &[
     it("Open now  \u{203A}", Action::Open(Page::OpenNow)),
     it("Friends  \u{203A}", Action::Open(Page::Friends)),
     it("Refresh library", Action::Refresh),
+    it("Downloads  \u{203A}", Action::Open(Page::Downloads)),
     it("Performance  \u{203A}", Action::Open(Page::Performance)),
     it("Settings  \u{203A}", Action::Open(Page::Settings)),
     it("Power  \u{203A}", Action::Open(Page::Power)),
@@ -702,6 +715,23 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
         Page::NetSaved if q.saved.is_empty() => vec![it("No saved networks", Action::Note)],
         Page::NetSaved => q.saved.iter().take(60).enumerate().map(|(i, s)| row(s.name.clone(), Action::NetSaved(i as u8))).collect(),
         Page::TileOptions if vs.tile_open => TILE_OPEN_ITEMS.to_vec(),
+        Page::Downloads => {
+            let mut v = Vec::new();
+            if vs.dl_rows.is_empty() {
+                v.push(it("Nothing is downloading", Action::Note));
+            }
+            v.extend(vs.dl_rows.iter().take(30).enumerate().map(|(i, r)| row(r.name.clone(), Action::DlItem(i as u8))));
+            v.push(sec("Rules for Hearth's downloads"));
+            v.extend([it("Hold while I play", Action::DlPausePlay), it("Only download between", Action::DlWindow), it("Speed limit", Action::DlLimit)]);
+            if vs.dl_rows.iter().any(|r| r.active && r.source != downloads::Source::Steam) {
+                v.push(it("Pause all", Action::DlPauseAll));
+            }
+            if vs.dl_rows.iter().any(|r| !r.active && r.source != downloads::Source::Steam) {
+                v.push(it("Resume all", Action::DlResumeAll));
+            }
+            v.push(it("Back", Action::Back));
+            v
+        }
         Page::GogDownload => {
             let active = vs.gog_pick.as_ref().and_then(|(id, _)| gog::status(id)).is_some_and(|p| p.active());
             vec![
@@ -926,7 +956,7 @@ pub(crate) fn items(page: Page)
         Page::Wifi | Page::Bluetooth | Page::BtPair | Page::Network | Page::NetAdapter | Page::NetIp | Page::NetSaved | Page::NetSavedOne | Page::TileMove => &[],
         Page::TileOptions => TILE_ITEMS,
         Page::Friends | Page::Friend => &[],
-        Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
+        Page::Downloads | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
         Page::GogAccount => GOG_ACCOUNT_ITEMS,
         Page::SteamAccount => STEAM_ACCOUNT_ITEMS,
         Page::Main => MAIN_ITEMS,
@@ -988,6 +1018,7 @@ pub(crate) fn title(page: Page) -> &'static str {
         Page::GogAccount => "GOG account",
         Page::SteamAccount => "Steam sign-in",
         Page::SteamDownload => "Install",
+        Page::Downloads => "Downloads",
         Page::GogDownload => "Install",
         Page::GameOptions => "Options",
         Page::Hidden => "Hidden games",
@@ -1016,6 +1047,7 @@ pub(crate) fn parent(page: Page) -> Option<Page> {
         Page::GogAccount => Some(Page::Launchers),
         Page::SteamAccount => Some(Page::Launchers),
         Page::SteamDownload => None,
+        Page::Downloads => Some(Page::Main),
         Page::GogDownload => None,
         Page::GameOptions => None,
         Page::Library => None,

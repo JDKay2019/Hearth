@@ -186,7 +186,7 @@ impl App {
             match &p.state {
                 steamcmd::State::Done => {
                     steam_installed = true;
-                    self.toast(format!("{} is installed \u{00B7} Steam restarts in the background to pick it up", p.name));
+                    self.notify(format!("{} is installed \u{00B7} Steam restarts in the background to pick it up", p.name));
                 }
                 steamcmd::State::Failed(e) => self.toast(format!("{}: {e}", p.name)),
                 _ => {}
@@ -217,7 +217,7 @@ impl App {
         for p in gog::take_finished() {
             match &p.state {
                 gog::State::Done => {
-                    self.toast(format!("{} is installed", p.name));
+                    self.notify(format!("{} is installed", p.name));
                     changed = true;
                 }
                 gog::State::Failed(e) => self.toast(format!("{}: {e}", p.name)),
@@ -229,13 +229,24 @@ impl App {
             for id in steam_done {
                 if let Some(g) = self.all_games.iter().find(|g| matches!(g.launch, library::Launch::Steam(x) if x == id) && g.installed && !g.needs_update) {
                     let name = g.name.clone();
-                    self.toast(format!("{name} is ready to play"));
+                    self.notify(format!("{name} is ready to play"));
                 }
             }
         }
         if self.menu.as_ref().is_some_and(|m| m.page == Page::Music) {
             let c = ctx.clone();
             media::watch(move || c.request_repaint());
+        }
+        // When Hearth's own downloads may run (a game plays, the night window), and the Downloads page.
+        let sample = system::TEST_MODE.load(Ordering::Relaxed) && std::env::args().any(|a| a == "--dl-sample");
+        let hold = if sample { Some(downloads::Hold::Playing) } else { downloads::hold_for(&self.settings.dl, downloads::minute_of_day(), self.running.load(Ordering::Relaxed) != 0) };
+        if hold != downloads::hold() {
+            system::log(&format!("downloads: {}", match hold { Some(downloads::Hold::Playing) => "held while a game runs", Some(downloads::Hold::Outside) => "held until the night window", None => "may run" }));
+            downloads::set_hold(hold);
+        }
+        if self.menu.as_ref().is_some_and(|m| m.page == Page::Downloads) {
+            self.settings.dl_rows = if sample { downloads::sample_rows() } else { downloads::rows(|id| self.all_games.iter().find(|g| matches!(g.launch, library::Launch::Steam(x) if x == id)).map_or(format!("Steam app {id}"), |g| g.name.clone())) };
+            ctx.request_repaint_after(Duration::from_millis(500));
         }
         if gog::any_active() || steamcmd::any_active() {
             ctx.request_repaint_after(Duration::from_millis(500));

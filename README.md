@@ -355,6 +355,17 @@ A program on a drive that isn't plugged in is left out until it is.
   - **Hide game** (same Options) takes a game out of every tab; nothing is
     deleted. **Settings › Launchers › Hidden games** lists them, A shows one
     again.
+  - **Downloads** (Menu › Downloads): one list of what Hearth installs (GOG, SteamCMD,
+    with progress and speed; A opens Pause / Resume / Cancel) and what Steam's own
+    client is downloading (shown only: Steam can't be paced from outside). Rules for
+    Hearth's own downloads: **Hold while I play** (GOG is held between pieces, SteamCMD
+    is frozen, and nothing new starts while a game runs), **Only download between**
+    (Any time, 11 pm – 7 am, Midnight – 8 am, 1 – 7 am, 2 – 6 am: outside it they wait,
+    and carry on by themselves), **Speed limit** (No limit to 50 MB/s; GOG only, it
+    spaces the pieces out; SteamCMD has no limit option) and **Pause all / Resume
+    all**. When an install finishes while a game is running, a short notice shows
+    over the game for six seconds instead of a toast. Settings are saved in
+    `home.ini` (`dl_pause_playing`, `dl_window`, `dl_limit`). Test flag: `--dl-sample`.
   - **GOG without Galaxy:** sign in to GOG in **Settings › Launchers › GOG
     account** (GOG's own sign-in page opens in the built-in browser; you type
     your password there, Hearth never sees it). Then the games you own on

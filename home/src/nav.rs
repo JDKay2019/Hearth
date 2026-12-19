@@ -298,6 +298,37 @@ impl App {
                                 }
                             }
                         }
+                        Action::DlItem(i) => {
+                            let Some(r) = self.settings.dl_rows.get(i as usize).cloned() else { return };
+                            match r.source {
+                                downloads::Source::Gog => {
+                                    self.settings.gog_pick = Some((r.id, r.name));
+                                    self.open_page(Page::GogDownload);
+                                }
+                                downloads::Source::SteamCmd => {
+                                    self.settings.steam_pick = Some((r.id.parse().unwrap_or(0), r.name));
+                                    self.open_page(Page::SteamDownload);
+                                }
+                                downloads::Source::Steam => self.toast(format!("Steam downloads {} itself; pause it in Steam's Downloads", r.name)),
+                            }
+                        }
+                        Action::DlPauseAll | Action::DlResumeAll => {
+                            if self.dry_run {
+                                self.toast("Test run: the downloads are left as they are".into());
+                            } else {
+                                let pause = item.action == Action::DlPauseAll;
+                                for r in self.settings.dl_rows.clone() {
+                                    match (r.source, pause) {
+                                        (downloads::Source::Gog, true) if r.active => gog::pause(&r.id),
+                                        (downloads::Source::Gog, false) if !r.active => gog::install(&r.id, &r.name),
+                                        (downloads::Source::SteamCmd, true) if r.active => steamcmd::pause(r.id.parse().unwrap_or(0)),
+                                        (downloads::Source::SteamCmd, false) if !r.active => steamcmd::install(r.id.parse().unwrap_or(0), &r.name),
+                                        _ => {}
+                                    }
+                                }
+                                self.toast(if pause { "Downloads paused".into() } else { "Downloads resumed".into() });
+                            }
+                        }
                         Action::MusicPlay | Action::MusicNext | Action::MusicPrev => {
                             let c = match item.action {
                                 Action::MusicNext => media::Cmd::Next,

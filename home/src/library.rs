@@ -612,6 +612,13 @@ pub fn steam_download(appid: u32) -> Option<(u64, u64)> {
     STEAM_DL.lock().unwrap().as_ref().and_then(|m| m.get(&appid).copied())
 }
 
+/// All Steam downloads in progress: (appid, done, total), by appid.
+pub fn steam_downloads() -> Vec<(u32, u64, u64)> {
+    let mut v: Vec<_> = STEAM_DL.lock().unwrap().as_ref().map(|m| m.iter().map(|(k, (d, t))| (*k, *d, *t)).collect()).unwrap_or_default();
+    v.sort_by_key(|x| x.0);
+    v
+}
+
 /// Steam downloads that stopped since last asked (finished, or cancelled).
 pub fn take_steam_done() -> Vec<u32> {
     std::mem::take(&mut *STEAM_DONE.lock().unwrap())

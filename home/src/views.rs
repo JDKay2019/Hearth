@@ -465,4 +465,13 @@ impl App {
     pub(crate) fn toast(&mut self, text: String) {
         self.toast = Some((text, Instant::now()));
     }
+
+    /// Something finished in the background: over the game if one is running, else a toast.
+    pub(crate) fn notify(&mut self, text: String) {
+        if self.running.load(Ordering::Relaxed) != 0 && !self.dry_run {
+            notice::show(&text);
+        } else {
+            self.toast(text);
+        }
+    }
 }

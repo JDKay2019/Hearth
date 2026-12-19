@@ -167,6 +167,10 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                     });
                     (format!("{name} \u{00B7} {}", line.unwrap_or_default()), theme::TEXT_MUTED)
                 }),
+                (Page::Downloads, _) => Some(match downloads::hold() {
+                    Some(h) => (downloads::held_note(h, &self.settings.dl), theme::WARN),
+                    None => ("Hearth's installs; Steam's own downloads are shown only".to_string(), theme::TEXT_MUTED),
+                }),
                 (Page::Audio | Page::Video | Page::Interface, _) => Some(("Settings".to_string(), theme::TEXT_MUTED)),
                 (Page::GuideSetup, _) => Some((if self.settings.guide_local { "Shares the GPU with the game; may err on facts" } else { "Your own API key, billed by the provider" }.to_string(), theme::TEXT_MUTED)),
                 (Page::Quick | Page::Wifi | Page::Bluetooth | Page::BtPair, _) => self.qs.busy.clone().map(|b| (b, theme::WARN)),

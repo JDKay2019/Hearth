@@ -347,6 +347,13 @@ impl App {
             Action::BtFound(_) => "Pair".into(),
             Action::VirtualDesktop => if self.vdesk_on { "Slide" } else { "Minimize" }.into(),
             Action::Prompts => if self.prompt_setting.is_empty() { "Automatic".into() } else { self.prompt_setting.clone().into() },
+            Action::DlItem(i) => st.dl_rows.get(i as usize).map(|r| match downloads::hold() {
+                Some(h) if r.active && r.source != downloads::Source::Steam => downloads::held_note(h, &st.dl),
+                _ => r.status.clone(),
+            }).unwrap_or_default(),
+            Action::DlPausePlay => on_off(st.dl.pause_playing),
+            Action::DlWindow => downloads::WINDOWS[st.dl.window as usize].0.into(),
+            Action::DlLimit => downloads::LIMITS[st.dl.limit as usize].0.into(),
             Action::Sounds => if self.sounds_on { "On" } else { "Off" }.into(),
             Action::LaunchAnim => launchfx::STYLES[self.launch_style as usize].into(),
             Action::SplashStyle => splash::STYLES[self.splash_style as usize % splash::STYLES.len()].into(),
@@ -801,6 +808,18 @@ impl App {
                 // Show it, with the selected game.
                 if let Some(g) = self.games.get(self.sel).cloned() {
                     self.start_fx(&g, true);
+                }
+            }
+            Action::DlPausePlay | Action::DlWindow | Action::DlLimit => {
+                let p = &mut self.settings.dl;
+                match a {
+                    Action::DlPausePlay => p.pause_playing = !p.pause_playing,
+                    Action::DlWindow => p.window = downloads::step(p.window, dir, downloads::WINDOWS.len()),
+                    _ => p.limit = downloads::step(p.limit, dir, downloads::LIMITS.len()),
+                }
+                downloads::set_limit_kbps(downloads::LIMITS[p.limit as usize].1);
+                if !dry {
+                    downloads::save(p);
                 }
             }
             Action::Sounds => {

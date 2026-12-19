@@ -182,6 +182,17 @@ pub fn any_active() -> bool {
     JOBS.lock().unwrap().iter().any(|p| p.active())
 }
 
+/// Every download here, and those left unfinished earlier (paused).
+pub fn all() -> Vec<Progress> {
+    let mut v = JOBS.lock().unwrap().clone();
+    for (appid, (name, _, _)) in partials() {
+        if !v.iter().any(|p| p.appid == appid) {
+            v.push(Progress { appid, name, state: State::Paused, done: 0, total: 0 });
+        }
+    }
+    v
+}
+
 /// Downloads that ended (done or failed) since last asked.
 pub fn take_finished() -> Vec<Progress> {
     std::mem::take(&mut *FINISHED.lock().unwrap())
@@ -264,6 +275,10 @@ fn worker() {
 /// One download: SteamCMD into `<library>\steamapps\common\<installdir>`, then
 /// the install record moved where the Steam client reads it.
 fn run(appid: u32, name: &str) -> Result<(), String> {
+    // Not started while a game runs or outside the night window.
+    if !crate::downloads::wait_while_held(|| stop_of(appid) != 0) {
+        return Err("stopped".into());
+    }
     let exe = ensure()?;
     let acct = crate::library::steam_account().ok_or("sign in to Steam first")?;
     let (lib, game_dir, made) = match partials().remove(&appid) {
@@ -319,6 +334,7 @@ fn run(appid: u32, name: &str) -> Result<(), String> {
         }
     });
     let mut result: Option<Result<(), String>> = None;
+    let mut suspended = false;
     // Piped output arrives in large blocks; SteamCMD's console log has the same
     // lines every couple of seconds. Read what it adds from here on.
     let console = dir().map(|d| d.join("logs").join("console_log.txt"));
@@ -339,6 +355,11 @@ fn run(appid: u32, name: &str) -> Result<(), String> {
                 Some(Line::Error(e)) => result = Some(Err(e)),
                 None => {}
             }
+        }
+        // Frozen while downloads are held (a game runs, or outside the night window).
+        let want = crate::downloads::held();
+        if want != suspended {
+            suspended = suspend(&child, want);
         }
         if stop_of(appid) != 0 {
             let _ = child.kill();
@@ -370,6 +391,21 @@ fn run(appid: u32, name: &str) -> Result<(), String> {
         Some(Err(e)) => Err(e),
         None => Err("SteamCMD stopped without finishing; A tries again".into()),
     }
+}
+
+#[link(name = "ntdll")]
+extern "system" {
+    fn NtSuspendProcess(h: isize) -> i32;
+    fn NtResumeProcess(h: isize) -> i32;
+}
+
+/// Freeze or thaw SteamCMD (it stops downloading while frozen). Returns the state now.
+fn suspend(child: &std::process::Child, on: bool) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    let h = child.as_raw_handle() as isize;
+    let r = unsafe { if on { NtSuspendProcess(h) } else { NtResumeProcess(h) } };
+    system::log(&format!("steamcmd: download {} ({r})", if on { "held" } else { "continues" }));
+    if r < 0 { !on } else { on }
 }
 
 /// Lines added to a log file since `at` (moved on past them).

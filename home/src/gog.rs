@@ -369,6 +369,11 @@ pub fn any_active() -> bool {
     QUEUE.lock().unwrap().iter().any(Progress::active)
 }
 
+/// Every download here: running, waiting, paused or failed.
+pub fn all() -> Vec<Progress> {
+    QUEUE.lock().unwrap().clone()
+}
+
 pub fn take_finished() -> Vec<Progress> {
     std::mem::take(&mut *FINISHED.lock().unwrap())
 }
@@ -675,6 +680,15 @@ fn run_install(id: &str, name: &str) -> Result<(), String> {
                     continue;
                 }
                 let f = &files[*fi];
+                // Held while a game runs or outside the night window; paced by the speed limit.
+                let stopped = || STOP.load(Ordering::SeqCst) != 0 || failed.lock().unwrap().is_some();
+                if !crate::downloads::wait_while_held(stopped) {
+                    return;
+                }
+                crate::downloads::pace(c.zsize, stopped);
+                if stopped() {
+                    return;
+                }
                 match fetch_chunk(&links, &f.product, &tok, c) {
                     Ok(data) => {
                         let w = std::fs::OpenOptions::new().write(true).open(&f.path).and_then(|file| file.seek_write(&data, *at).map(|_| ()));

@@ -42,6 +42,8 @@ mod friends;
 mod steamchat;
 mod gog;
 mod steamcmd;
+mod downloads;
+mod notice;
 mod store;
 mod media;
 mod quick;
@@ -184,6 +186,9 @@ struct OpenWin {
 #[derive(Default)]
 struct SettingsState {
     /// The GOG game whose install options are open (id, name).
+    /// Downloads page: the rules for Hearth's own downloads, and the list (refreshed while it is open).
+    dl: downloads::Policy,
+    dl_rows: Vec<downloads::Row>,
     gog_pick: Option<(String, String)>,
     /// The GOG games folder picked in a test run (not saved).
     gog_dir_test: Option<String>,
@@ -611,6 +616,7 @@ impl App {
             sounds_on: { let on = prefs::sounds(); sound::set_on(on); on },
             accent_now: [255.0, 122.0, 61.0],
             hdr_noted: false,
+            settings: SettingsState { dl: { let p = downloads::load(); downloads::set_limit_kbps(downloads::LIMITS[p.limit as usize].1); p }, ..Default::default() },
             ov_closing: None,
             ov_last: None,
             ov_opened: Instant::now(),
@@ -648,7 +654,6 @@ impl App {
             ctx: cc.egui_ctx.clone(),
             splash_done: false,
             first_frame: false,
-            settings: SettingsState::default(),
             ui_scale: prefs::load_ui_scale(),
             web: None,
             want_web: false,
