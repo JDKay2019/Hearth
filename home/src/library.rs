@@ -72,7 +72,7 @@ const HIDDEN_APPS: &[u32] = &[
 ];
 
 /// Split a VDF/ACF text file into quoted tokens and braces.
-fn tokens(text: &str) -> Vec<String> {
+pub(crate) fn tokens(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {

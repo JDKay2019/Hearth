@@ -44,6 +44,9 @@ mod gog;
 mod steamcmd;
 mod downloads;
 mod notice;
+mod notifs;
+mod cloud;
+mod achwatch;
 mod store;
 mod media;
 mod quick;
@@ -189,6 +192,7 @@ struct SettingsState {
     /// Downloads page: the rules for Hearth's own downloads, and the list (refreshed while it is open).
     dl: downloads::Policy,
     dl_rows: Vec<downloads::Row>,
+    notif_rows: Vec<notifs::Entry>,
     gog_pick: Option<(String, String)>,
     /// The GOG games folder picked in a test run (not saved).
     gog_dir_test: Option<String>,
@@ -325,6 +329,12 @@ struct App {
     keys_last: bool,
     /// Settings › Interface › Navigation sounds.
     sounds_on: bool,
+    /// Achievement popups over a running Steam game (Settings › Interface).
+    ach_popup: bool,
+    /// Newly unlocked achievements of the running game, from `achwatch`.
+    ach_rx: Option<std::sync::mpsc::Receiver<String>>,
+    /// A sleep / shut down / close was held back once because Steam seemed to be syncing.
+    cloud_warned: Option<Instant>,
     /// Settings › Interface › Accent colour: "" follows the game's art.
     accent_name: String,
     /// The accent now (eased towards the focused game's colour).
@@ -613,6 +623,9 @@ impl App {
             ghost: false,
             prompt_setting: prefs::prompts(),
             keys_last: false,
+            ach_popup: prefs::ach_popup(),
+            ach_rx: system::TEST_MODE.load(Ordering::Relaxed).then(|| std::env::args().any(|a| a == "--ach-sample")).filter(|b| *b).map(|_| { let (tx, rx) = std::sync::mpsc::channel(); let c = cc.egui_ctx.clone(); std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(2500)); let _ = tx.send("Sample achievement".to_string()); c.request_repaint(); }); rx }),
+            cloud_warned: None,
             sounds_on: { let on = prefs::sounds(); sound::set_on(on); on },
             accent_now: [255.0, 122.0, 61.0],
             hdr_noted: false,

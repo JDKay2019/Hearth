@@ -138,6 +138,18 @@ impl App {
 
     /// Open now: close the chosen app (as its close button would) or game
     /// (ended after 10 s if it is still open).
+    /// Steam seems to be syncing cloud saves: hold a sleep, shut down or game
+    /// close back once (a toast says so); choosing it again within 20 s goes ahead.
+    pub(crate) fn cloud_hold(&mut self, what: &str) -> bool {
+        if self.dry_run || !cloud::should_warn(cloud::syncing(), self.cloud_warned.map(|t| t.elapsed())) {
+            return false;
+        }
+        self.cloud_warned = Some(Instant::now());
+        system::log(&format!("cloud: held back {what}; Steam seems to be syncing"));
+        self.toast(format!("Steam seems to be syncing cloud saves. Choose {what} again to go ahead"));
+        true
+    }
+
     pub(crate) fn open_close(&mut self) {
         let Some(o) = self.settings.open_now.get(self.settings.open_pick).cloned() else { return };
         if self.dry_run {
@@ -148,6 +160,9 @@ impl App {
         if o.game {
             if o.hwnd == 0 {
                 self.toast("Couldn't find the game's window".into());
+                return;
+            }
+            if self.cloud_hold("close game") {
                 return;
             }
             system::log(&format!("close game: {} (window {:#x})", o.label, o.hwnd));

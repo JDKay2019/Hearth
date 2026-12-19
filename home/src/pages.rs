@@ -51,6 +51,8 @@ pub(crate) enum Page {
     SteamDownload,
     /// Menu › Downloads: what is downloading, and when Hearth's downloads may run.
     Downloads,
+    /// Menu › Notifications: what was shown over the game or as a toast, newest first.
+    Notifications,
     /// A game's Options (Menu on its card); Settings › Launchers › Hidden games;
     /// music playing in other apps (Quick settings, the overlay).
     GameOptions,
@@ -217,6 +219,10 @@ pub(crate) enum Action {
     GogCancel,
     /// Downloads: a row, hold while playing, the night window, the speed limit, pause / resume all.
     DlItem(u8),
+    /// Notifications: a row (informational), clear the list; Settings › Interface: achievement popups.
+    NotifItem(u8),
+    NotifClear,
+    AchPopup,
     DlPausePlay,
     DlWindow,
     DlLimit,
@@ -295,6 +301,7 @@ impl Action {
                 | Action::GuideWeb
                 | Action::GuideSpoilers
                 | Action::DlPausePlay
+                | Action::AchPopup
                 | Action::DlWindow
                 | Action::DlLimit
                 | Action::OvLayout
@@ -355,7 +362,7 @@ impl Action {
 
     /// Rows that show a value on the right (adjustable ones, and status rows).
     pub(crate) fn shows_value(self) -> bool {
-        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
+        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::NotifItem(_) | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
     }
 }
 
@@ -428,6 +435,7 @@ pub(crate) const MAIN_ITEMS: &[Item] = &[
     it("Friends  \u{203A}", Action::Open(Page::Friends)),
     it("Refresh library", Action::Refresh),
     it("Downloads  \u{203A}", Action::Open(Page::Downloads)),
+    it("Notifications  \u{203A}", Action::Open(Page::Notifications)),
     it("Performance  \u{203A}", Action::Open(Page::Performance)),
     it("Settings  \u{203A}", Action::Open(Page::Settings)),
     it("Power  \u{203A}", Action::Open(Page::Power)),
@@ -515,7 +523,7 @@ pub(crate) const HDRCAL_ITEMS: &[Item] = &[
     it("Back", Action::Back),
 ];
 
-pub(crate) const INTERFACE_ITEMS: &[Item] = &[it("UI scale", Action::UiScale), it("Web browser", Action::DefaultBrowser), it("Desktop switching", Action::VirtualDesktop), it("Accent colour", Action::Accent), it("Button prompts", Action::Prompts), it("Navigation sounds", Action::Sounds), it("Launch animation", Action::LaunchAnim), it("Splash screen", Action::SplashStyle), it("Live picture of the game", Action::LivePicture), it("Back", Action::Back)];
+pub(crate) const INTERFACE_ITEMS: &[Item] = &[it("UI scale", Action::UiScale), it("Web browser", Action::DefaultBrowser), it("Desktop switching", Action::VirtualDesktop), it("Accent colour", Action::Accent), it("Button prompts", Action::Prompts), it("Navigation sounds", Action::Sounds), it("Achievement popups", Action::AchPopup), it("Launch animation", Action::LaunchAnim), it("Splash screen", Action::SplashStyle), it("Live picture of the game", Action::LivePicture), it("Back", Action::Back)];
 
 pub(crate) const GOG_ACCOUNT_ITEMS: &[Item] = &[
     Item { label: std::borrow::Cow::Borrowed("Sign out of GOG"), action: Action::GogSignOut, confirm: true },
@@ -728,6 +736,18 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
             }
             if vs.dl_rows.iter().any(|r| !r.active && r.source != downloads::Source::Steam) {
                 v.push(it("Resume all", Action::DlResumeAll));
+            }
+            v.push(it("Back", Action::Back));
+            v
+        }
+        Page::Notifications => {
+            let mut v = Vec::new();
+            if vs.notif_rows.is_empty() {
+                v.push(it("Nothing yet this session", Action::Note));
+            }
+            v.extend(vs.notif_rows.iter().take(notifs::CAP).enumerate().map(|(i, e)| row(if e.text.chars().count() > 22 { e.text.chars().take(21).collect::<String>() + "\u{2026}" } else { e.text.clone() }, Action::NotifItem(i as u8))));
+            if !vs.notif_rows.is_empty() {
+                v.push(it("Clear the list", Action::NotifClear));
             }
             v.push(it("Back", Action::Back));
             v
@@ -956,7 +976,7 @@ pub(crate) fn items(page: Page)
         Page::Wifi | Page::Bluetooth | Page::BtPair | Page::Network | Page::NetAdapter | Page::NetIp | Page::NetSaved | Page::NetSavedOne | Page::TileMove => &[],
         Page::TileOptions => TILE_ITEMS,
         Page::Friends | Page::Friend => &[],
-        Page::Downloads | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
+        Page::Downloads | Page::Notifications | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
         Page::GogAccount => GOG_ACCOUNT_ITEMS,
         Page::SteamAccount => STEAM_ACCOUNT_ITEMS,
         Page::Main => MAIN_ITEMS,
@@ -1019,6 +1039,7 @@ pub(crate) fn title(page: Page) -> &'static str {
         Page::SteamAccount => "Steam sign-in",
         Page::SteamDownload => "Install",
         Page::Downloads => "Downloads",
+        Page::Notifications => "Notifications",
         Page::GogDownload => "Install",
         Page::GameOptions => "Options",
         Page::Hidden => "Hidden games",
@@ -1048,6 +1069,7 @@ pub(crate) fn parent(page: Page) -> Option<Page> {
         Page::SteamAccount => Some(Page::Launchers),
         Page::SteamDownload => None,
         Page::Downloads => Some(Page::Main),
+        Page::Notifications => Some(Page::Main),
         Page::GogDownload => None,
         Page::GameOptions => None,
         Page::Library => None,

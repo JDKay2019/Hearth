@@ -167,6 +167,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                     });
                     (format!("{name} \u{00B7} {}", line.unwrap_or_default()), theme::TEXT_MUTED)
                 }),
+                (Page::Notifications, _) => Some((self.settings.notif_rows.get(m.sel).map_or("What was shown over a game or as a toast".to_string(), |e| e.text.clone()), theme::TEXT_MUTED)),
                 (Page::Downloads, _) => Some(match downloads::hold() {
                     Some(h) => (downloads::held_note(h, &self.settings.dl), theme::WARN),
                     None => ("Hearth's installs; Steam's own downloads are shown only".to_string(), theme::TEXT_MUTED),
@@ -470,6 +471,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                 }
                 self.menu = Some(Menu::at(Page::GpuTuning, 0));
             }
+            Action::Sleep | Action::Restart | Action::ShutDown if self.cloud_hold(match a { Action::Sleep => "Sleep", Action::Restart => "Restart", _ => "Shut down" }) => {}
             Action::Sleep => system::sleep(),
             Action::Restart => system::restart(),
             Action::ShutDown => system::shut_down(),

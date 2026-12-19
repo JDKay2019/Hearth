@@ -144,9 +144,21 @@ impl eframe::App for App {
 
         // A game ended: its "last played" moved, so re-sort.
         let running = self.running.load(Ordering::Relaxed);
+        // Achievements unlocked in the running game: a notice over it (or a toast).
+        if let Some(rx) = &self.ach_rx {
+            let names: Vec<String> = rx.try_iter().collect();
+            if self.ach_popup {
+                for n in names {
+                    self.notify(format!("Achievement unlocked: {n}"));
+                }
+            }
+        }
         self.profile_tick(running);
         if running != self.last_running {
             self.play_since = (running != 0).then(|| (running, Instant::now()));
+            if running != 0 && self.ach_popup && !self.dry_run {
+                self.ach_rx = Some(achwatch::watch(running, self.running.clone(), ctx.clone()));
+            }
             if running == 0 {
                 self.refresh();
             }

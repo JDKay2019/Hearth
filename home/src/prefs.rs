@@ -386,3 +386,12 @@ pub fn splash_style() -> u8 {
 pub fn set_splash_style(v: u8) {
     write_key("splash", &v.to_string());
 }
+
+/// Achievement popups over a running game (on unless turned off).
+pub fn ach_popup() -> bool {
+    read_key(&read_ini(), "ach_popup").as_deref() != Some("0")
+}
+
+pub fn set_ach_popup(on: bool) {
+    write_key("ach_popup", if on { "1" } else { "0" });
+}

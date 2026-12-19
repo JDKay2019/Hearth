@@ -41,6 +41,8 @@ pub struct Info {
     pub achs: Vec<Ach>,
     /// This launcher's achievements can be read at all.
     pub supported: bool,
+    /// Steam cloud saves for the game, if it has any (card: "Cloud saves").
+    pub cloud: Option<crate::cloud::Status>,
 }
 
 impl Info {
@@ -313,7 +315,7 @@ fn parse_kv(d: &[u8]) -> Option<Kv> {
 }
 
 /// The Steam account folders in userdata, most recently used first.
-fn steam_accounts(root: &Path) -> Vec<String> {
+pub(crate) fn steam_accounts(root: &Path) -> Vec<String> {
     let mut v: Vec<(std::time::SystemTime, String)> = std::fs::read_dir(root.join("userdata"))
         .map(|rd| {
             rd.flatten()
@@ -369,10 +371,24 @@ pub fn brief(g: &Game) -> (Option<u64>, Option<(usize, usize)>) {
     (info.minutes, (!info.achs.is_empty()).then(|| (info.unlocked(), info.achs.len())))
 }
 
+/// (name, unlocked) for each of a Steam game's achievements, from local files only.
+pub fn steam_snapshot(appid: u32) -> Vec<(String, bool)> {
+    steam(appid).achs.into_iter().map(|a| (a.name, a.unlocked.is_some())).collect()
+}
+
+/// When Steam last wrote this game's progress file: cheap to poll, so the
+/// snapshot is read only after it changes.
+pub fn steam_stamp(appid: u32) -> Option<std::time::SystemTime> {
+    let root = library::steam_root()?;
+    let stats = root.join("appcache").join("stats");
+    steam_accounts(&root).iter().filter_map(|a| stats.join(format!("UserGameStats_{a}_{appid}.bin")).metadata().and_then(|m| m.modified()).ok()).max()
+}
+
 fn steam(appid: u32) -> Info {
     let mut info = Info { supported: true, ..Default::default() };
     let Some(root) = library::steam_root() else { return info };
     let accounts = steam_accounts(&root);
+    info.cloud = crate::cloud::read(appid, &root, &accounts);
     if let Some(acc) = accounts.first() {
         if let Ok(t) = std::fs::read_to_string(root.join("userdata").join(acc).join("config").join("localconfig.vdf")) {
             info.minutes = steam_minutes(&t, appid);

@@ -248,6 +248,10 @@ impl App {
             self.settings.dl_rows = if sample { downloads::sample_rows() } else { downloads::rows(|id| self.all_games.iter().find(|g| matches!(g.launch, library::Launch::Steam(x) if x == id)).map_or(format!("Steam app {id}"), |g| g.name.clone())) };
             ctx.request_repaint_after(Duration::from_millis(500));
         }
+        if self.menu.as_ref().is_some_and(|m| m.page == Page::Notifications) {
+            self.settings.notif_rows = notifs::list();
+            ctx.request_repaint_after(Duration::from_secs(20));
+        }
         if gog::any_active() || steamcmd::any_active() {
             ctx.request_repaint_after(Duration::from_millis(500));
         }

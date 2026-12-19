@@ -366,6 +366,21 @@ A program on a drive that isn't plugged in is left out until it is.
     all**. When an install finishes while a game is running, a short notice shows
     over the game for six seconds instead of a toast. Settings are saved in
     `home.ini` (`dl_pause_playing`, `dl_window`, `dl_limit`). Test flag: `--dl-sample`.
+  - **Notifications** (Menu › Notifications): everything Hearth showed as a toast or
+    over a game this session, newest first with its age ("5 min ago"); the
+    line under the title shows the selected one in full; **Clear the list** empties it (kept in
+    memory only, up to 40).
+  - **Achievement popups** (Settings › Interface, on by default): while a Steam game
+    runs, Hearth watches its local progress file and shows "Achievement unlocked:
+    name" over the game (or as a toast). Steam games only; nothing is downloaded.
+    Test flag: `--ach-sample`.
+  - **Cloud saves** (Steam): a game's card shows **Cloud saves: Synced** or **N
+    waiting** (files changed on this PC that Steam has not sent yet, from
+    `userdata\<account>\<app>\remotecache.vdf`). If Steam wrote its cloud log in the
+    last 15 s (a sync is probably running), choosing Sleep, Restart, Shut down or Close
+    game shows a warning first; choosing it again within 20 s goes ahead. Steam gives
+    no exact "sync in progress" signal, so this is a careful guess. GOG cloud saves
+    are not shown (they need Galaxy).
   - **GOG without Galaxy:** sign in to GOG in **Settings › Launchers › GOG
     account** (GOG's own sign-in page opens in the built-in browser; you type
     your password there, Hearth never sees it). Then the games you own on
@@ -513,7 +528,7 @@ A program on a drive that isn't plugged in is left out until it is.
     Ember, Ice, Mint, Violet, Rose or Gold; **Button prompts**: Automatic shows
     the buttons of what you used last (Xbox buttons, PlayStation symbols when a
     DualSense or DualShock is connected, or keyboard keys after a key press or
-    mouse move), or fix one of them; **Navigation sounds** on or off;
+    mouse move), or fix one of them; **Navigation sounds** and **Achievement popups** on or off;
     **Launch animation** when a game starts: **Zoom** (its cover grows into its
     art, then its logo), **Sweep** (a band of the accent colour uncovers the
     art), **Fade** (quietly to dark, the logo) or Off. Changing it plays a

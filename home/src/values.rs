@@ -352,6 +352,8 @@ impl App {
                 _ => r.status.clone(),
             }).unwrap_or_default(),
             Action::DlPausePlay => on_off(st.dl.pause_playing),
+            Action::NotifItem(i) => st.notif_rows.get(i as usize).map(|e| notifs::ago_now(e.at)).unwrap_or_default(),
+            Action::AchPopup => on_off(self.ach_popup),
             Action::DlWindow => downloads::WINDOWS[st.dl.window as usize].0.into(),
             Action::DlLimit => downloads::LIMITS[st.dl.limit as usize].0.into(),
             Action::Sounds => if self.sounds_on { "On" } else { "Off" }.into(),
@@ -820,6 +822,12 @@ impl App {
                 downloads::set_limit_kbps(downloads::LIMITS[p.limit as usize].1);
                 if !dry {
                     downloads::save(p);
+                }
+            }
+            Action::AchPopup => {
+                self.ach_popup = !self.ach_popup;
+                if !dry {
+                    prefs::set_ach_popup(self.ach_popup);
                 }
             }
             Action::Sounds => {

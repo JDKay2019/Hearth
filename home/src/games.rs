@@ -606,6 +606,9 @@ impl App {
         if total > 0 {
             stats.push(("ACHIEVEMENTS", format!("{got} / {total}")));
         }
+        if let Some(c) = info.as_ref().and_then(|i| i.cloud.as_ref()) {
+            stats.push(("CLOUD SAVES", c.text()));
+        }
         let mut x = play.right() + 56.0 * s;
         for (k, v) in &stats {
             cp.text(Pos2::new(x, play.top() + 12.0 * s), Align2::LEFT_TOP, *k, FontId::proportional(16.0 * s), theme::TEXT_MUTED);

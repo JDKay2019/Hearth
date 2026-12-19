@@ -312,6 +312,11 @@ impl App {
                                 downloads::Source::Steam => self.toast(format!("Steam downloads {} itself; pause it in Steam's Downloads", r.name)),
                             }
                         }
+                        Action::NotifClear => {
+                            notifs::clear();
+                            self.settings.notif_rows.clear();
+                            self.menu = Some(Menu::at(Page::Notifications, 0));
+                        }
                         Action::DlPauseAll | Action::DlResumeAll => {
                             if self.dry_run {
                                 self.toast("Test run: the downloads are left as they are".into());
