@@ -414,6 +414,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                 }
             }
             Action::Desktop => {
+                system::log("menu: switch to the desktop");
                 if !system::manager("--desktop") {
                     self.toast("Hearth isn't running".into());
                 }

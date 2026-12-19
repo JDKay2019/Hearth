@@ -107,6 +107,23 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             }
             0
         }
+        // Only logged: so a problem after sleep or a lock can be placed in time.
+        WM_POWERBROADCAST => {
+            match wp as u32 {
+                PBT_APMSUSPEND => crate::log!("power: going to sleep ({})", crate::vdesk::describe()),
+                PBT_APMRESUMEAUTOMATIC => crate::log!("power: awake again ({})", crate::vdesk::describe()),
+                _ => {}
+            }
+            1
+        }
+        WM_WTSSESSION_CHANGE => {
+            match wp as u32 {
+                WTS_SESSION_LOCK => crate::log!("power: locked ({})", crate::vdesk::describe()),
+                WTS_SESSION_UNLOCK => crate::log!("power: unlocked ({})", crate::vdesk::describe()),
+                _ => {}
+            }
+            0
+        }
         WM_QUERYENDSESSION => {
             push(Ev::QueryEndSession);
             1
@@ -618,8 +635,19 @@ impl Session {
         unhook_all(&mut self.taskbar_hooks);
         // Prototype: slide back to the desktop Game Mode came from; the home
         // screen and Big Picture stay as they are on the console desktop.
-        let slid = was == Mode::GameMode && crate::vdesk::enabled() && crate::vdesk::to_desktop();
-        if was == Mode::GameMode && !slid {
+        //
+        // `was` alone isn't enough: the home screen can come back without us
+        // (Alt+Tab, Win+Ctrl+Left, its taskbar button) or a slide can fail, and
+        // then "Switch to desktop" did nothing, for good. Look at the screen.
+        let vd = crate::vdesk::enabled();
+        let leave = must_leave(was, vd, vd && crate::vdesk::off_console(), self.ui_showing());
+        if leave && was == Mode::Desktop {
+            crate::log!("session: already in Desktop, but the home screen is showing; leaving it");
+        } else if !leave {
+            crate::log!("session: nothing to leave (was {was:?}, {})", crate::vdesk::describe());
+        }
+        let slid = leave && vd && crate::vdesk::to_desktop();
+        if leave && !slid {
             let bp = self.bp.or_else(|| steam::find_bp_window(&self.cfg));
             if let Some(h) = bp {
                 if unsafe { IsWindow(h) != 0 && IsWindowVisible(h) != 0 && IsIconic(h) == 0 } {
@@ -640,10 +668,20 @@ impl Session {
         util::trim_working_set();
     }
 
+    /// The home screen or Big Picture is open and not minimized (with Slide:
+    /// perhaps on the console desktop, out of sight).
+    fn ui_showing(&self) -> bool {
+        let up = |h: HWND| unsafe { IsWindow(h) != 0 && IsWindowVisible(h) != 0 && IsIconic(h) == 0 };
+        self.home_win.filter(|h| up(*h)).or_else(steam::find_home_window).is_some_and(up)
+            || self.bp.or_else(|| steam::find_bp_window(&self.cfg)).is_some_and(up)
+    }
+
     fn toggle(&mut self) {
-        match self.mode {
-            Mode::GameMode => self.enter_desktop(),
-            Mode::Desktop => self.enter_gamemode(),
+        let home_in_front = steam::is_home_window(unsafe { GetForegroundWindow() });
+        if self.mode == Mode::GameMode || home_in_front {
+            self.enter_desktop();
+        } else {
+            self.enter_gamemode();
         }
     }
 
@@ -1049,6 +1087,33 @@ impl Session {
     }
 }
 
+/// Does "Switch to desktop" have something to leave? Always from Game Mode. In
+/// Desktop only if the home screen is in fact showing; with Slide (`vd`), a home
+/// screen on the console desktop while another desktop is shown isn't.
+fn must_leave(was: Mode, vd: bool, off_console: bool, ui_showing: bool) -> bool {
+    was == Mode::GameMode || (ui_showing && !(vd && off_console))
+}
+
+#[cfg(test)]
+mod leave_tests {
+    use super::*;
+
+    #[test]
+    fn leaves_what_is_on_screen() {
+        // Game Mode: always.
+        assert!(must_leave(Mode::GameMode, true, true, false));
+        assert!(must_leave(Mode::GameMode, false, false, true));
+        // Thought to be on the desktop, but the home screen is back in front.
+        assert!(must_leave(Mode::Desktop, true, false, true));
+        assert!(must_leave(Mode::Desktop, false, false, true));
+        // Really on the desktop: the home screen waits on the console desktop.
+        assert!(!must_leave(Mode::Desktop, true, true, true));
+        // Nothing open (started in Desktop): don't slide or make a desktop.
+        assert!(!must_leave(Mode::Desktop, true, false, false));
+        assert!(!must_leave(Mode::Desktop, false, false, false));
+    }
+}
+
 fn copy_into(dst: &mut [u16], s: &str) {
     let w: Vec<u16> = s.encode_utf16().take(dst.len() - 1).collect();
     dst[..w.len()].copy_from_slice(&w);
@@ -1093,6 +1158,10 @@ fn create_window() -> Option<HWND> {
             hinst,
             null(),
         );
+        if !h.is_null() {
+            // Lock and unlock, for the log (0: this session only).
+            windows_sys::Win32::System::RemoteDesktop::WTSRegisterSessionNotification(h, 0);
+        }
         (!h.is_null()).then_some(h)
     }
 }

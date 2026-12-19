@@ -117,8 +117,9 @@ fn chord(vk: u16, times: usize) {
     };
     for i in 0..times {
         let v = [key(VK_LWIN, false), key(VK_CONTROL, false), key(vk, false), key(vk, true), key(VK_CONTROL, true), key(VK_LWIN, true)];
-        unsafe {
-            SendInput(v.len() as u32, v.as_ptr(), std::mem::size_of::<INPUT>() as i32);
+        let sent = unsafe { SendInput(v.len() as u32, v.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
+        if sent as usize != v.len() {
+            crate::log!("vdesk: Windows took {sent} of {} keys (error {})", v.len(), unsafe { windows_sys::Win32::Foundation::GetLastError() });
         }
         if i + 1 < times {
             std::thread::sleep(Duration::from_millis(120));
@@ -162,6 +163,13 @@ fn switch_to(target: Id) -> bool {
     ok
 }
 
+/// Which desktop is shown and what is in front, for the log.
+pub fn describe() -> String {
+    let list = ids();
+    let n = current().and_then(|c| list.iter().position(|i| *i == c)).map_or("?".into(), |i| (i + 1).to_string());
+    format!("desktop {n} of {}, in front: {}", list.len(), foreground_name())
+}
+
 /// The program whose window is in front, for the log.
 fn foreground_name() -> String {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
@@ -199,7 +207,9 @@ pub fn to_desktop() -> bool {
     let list = ids();
     let back = RETURN_TO.lock().ok().and_then(|r| *r).filter(|r| *r != c && list.contains(r)).or_else(|| list.iter().copied().find(|i| *i != c));
     if let Some(t) = back {
-        return switch_to(t);
+        // Once more if it didn't land (just after waking, say): the position is
+        // read again, so a late first slide isn't followed by a second step.
+        return switch_to(t) || switch_to(t);
     }
     chord(VK_D, 1);
     let ok = wait(|cur| cur.is_some_and(|cur| !list.contains(&cur)));
