@@ -528,13 +528,13 @@ A program on a drive that isn't plugged in is left out until it is.
     desktop looks the same; some games only read them when they start.
     **Reset to Windows' default** removes Hearth's profile again.
     A game's own HDR settings (peak brightness, paper white) come first.
-  - **Interface:** UI scale (80–125%); **Accent colour**: "From the game"
+  - **Interface:** UI scale (80–200%, for a TV across the room); **Accent colour**: "From the game"
     (the default: highlights, glows and the background take the colour of the
     selected game's cover, or the running game's in the overlay) or a fixed
     Ember, Ice, Mint, Violet, Rose or Gold; **Button prompts**: Automatic shows
     the buttons of what you used last (Xbox buttons, PlayStation symbols when a
     DualSense or DualShock is connected, or keyboard keys after a key press or
-    mouse move), or fix one of them; **Navigation sounds** and **Achievement popups** on or off;
+    mouse move), or fix one of them; **Navigation sounds** and **Achievement popups** on or off; **High contrast** (lighter grey text) and **Reduce motion** (no sliding or fading) on or off;
     **Launch animation** when a game starts: **Zoom** (its cover grows into its
     art, then its logo), **Sweep** (a band of the accent colour uncovers the
     art), **Fade** (quietly to dark, the logo) or Off. Changing it plays a
@@ -570,6 +570,16 @@ A program on a drive that isn't plugged in is left out until it is.
   needs administrator rights), and opens **Moonlight** to stream from another
   PC. Hearth installs and configures neither. Steam Remote Play is turned on in
   Steam's own settings.
+- **Captures** (Menu › Captures): clips of the game through the **Xbox Game Bar**
+  (Hearth does not record video itself: a second encoder would cost GPU time).
+  **Save the last moments** sends Win+Alt+G (the Game Bar keeps the last 30 s when
+  "Record in the background" is on in Windows), **Start or stop recording** sends
+  Win+Alt+R, **Open the captures folder** shows Videos\Captures in Files, and the
+  newest clips are listed: A plays one in the built-in player. If Game Bar
+  captures are switched off in Windows, Hearth says so and presses nothing. A
+  Steam game's Options also has **Controller layout** (Steam's own configurator).
+- **Sound pack:** put `move.wav`, `select.wav` and `back.wav` (any of them, plain
+  WAV under 2 MB) in `%LOCALAPPDATA%\Hearth\sounds` to replace the navigation tones.
 - Quitting a game, or leaving Big Picture if Steam opens it, brings the home
   screen back.
 - If the home screen closes, it is started again; if it closes 3 times in a
