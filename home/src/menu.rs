@@ -378,6 +378,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
             Action::LibSearch => self.open_search(),
             Action::Surprise => self.surprise_me(),
             Action::GuidePick => self.guide_pick(),
+            Action::ProfRevert => self.put_usual_back(),
             Action::ProfClear => {
                 let id = self.settings.game_pick;
                 profiles::set(id, profiles::Profile::default());
@@ -510,6 +511,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
             Page::GameSettings => {
                 self.settings.game_pick = self.running.load(Ordering::Relaxed);
                 self.power_mode = system::power_mode();
+                self.read_prof_env();
             }
             Page::Performance => {
                 self.power_mode = system::power_mode();
@@ -519,7 +521,10 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                 self.settings.reported = hdrcal::reported().map(|r| r.0);
                 self.settings.cal = self.settings.reported;
             }
-            Page::Video => self.read_video(),
+            Page::Video => {
+                self.read_video();
+                self.read_prof_env();
+            }
             Page::OpenNow => self.read_open_now(),
             Page::Friends => {
                 let c = self.ctx.clone();

@@ -4,6 +4,7 @@
 //! to a file first, so it is put back even after a crash or restart.
 
 use crate::amd::{Amd, Knob};
+use crate::profsys;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -21,6 +22,8 @@ pub const KNOBS: &[(Knob, &str)] = &[
     (Knob::Rsr, "Super Resolution"),
     (Knob::Boost, "Radeon Boost"),
     (Knob::Sharpening, "Image Sharpening"),
+    (Knob::PowerLimit, "GPU power limit"),
+    (Knob::MaxClock, "GPU max clock"),
 ];
 
 fn knob_key(k: Knob) -> String {
@@ -40,11 +43,23 @@ pub struct Profile {
     /// Ryzen Master: all-core Curve Optimizer offset and power limit (watts).
     pub co: Option<i32>,
     pub ppt: Option<i32>,
+    /// Screen: resolution and refresh rate (either alone keeps the usual other).
+    pub res: Option<(u32, u32)>,
+    pub hz: Option<u32>,
+    pub hdr: Option<bool>,
+    /// The audio output (an endpoint id) and its volume, percent.
+    pub audio: Option<String>,
+    pub vol: Option<u32>,
 }
 
 impl Profile {
     pub fn is_empty(&self) -> bool {
-        self.knobs.is_empty() && self.power.is_none() && self.co.is_none() && self.ppt.is_none()
+        self.knobs.is_empty() && self.power.is_none() && self.co.is_none() && self.ppt.is_none() && self.system_empty()
+    }
+
+    /// No screen or sound overrides.
+    pub fn system_empty(&self) -> bool {
+        self.res.is_none() && self.hz.is_none() && self.hdr.is_none() && self.audio.is_none() && self.vol.is_none()
     }
 
     pub fn knob(&self, k: Knob) -> Option<i32> {
@@ -71,6 +86,21 @@ impl Profile {
         if let Some(v) = self.ppt {
             t.push_str(&format!(";ppt={v}"));
         }
+        if let Some((w, h)) = self.res {
+            t.push_str(&format!(";res={w}x{h}"));
+        }
+        if let Some(v) = self.hz {
+            t.push_str(&format!(";hz={v}"));
+        }
+        if let Some(v) = self.hdr {
+            t.push_str(&format!(";hdr={}", v as u8));
+        }
+        if let Some(v) = &self.audio {
+            t.push_str(&format!(";audio={v}"));
+        }
+        if let Some(v) = self.vol {
+            t.push_str(&format!(";vol={v}"));
+        }
         t
     }
 
@@ -78,14 +108,29 @@ impl Profile {
         let mut p = Profile::default();
         for part in t.split([',', ';']) {
             let Some((k, v)) = part.split_once('=') else { continue };
-            let Ok(v) = v.trim().parse::<i32>() else { continue };
-            match k.trim() {
-                "power" => p.power = (0..=2).contains(&v).then_some(v as usize),
-                "co" => p.co = (crate::cpu::CO_RANGE.0..=crate::cpu::CO_RANGE.1).contains(&v).then_some(v),
-                "ppt" => p.ppt = (crate::cpu::PPT_RANGE.0..=crate::cpu::PPT_RANGE.1).contains(&v).then_some(v),
-                k => {
-                    if let Some(k) = knob_from(k) {
-                        p.set_knob(k, Some(v));
+            let (k, v) = (k.trim(), v.trim());
+            match k {
+                "audio" => p.audio = (!v.is_empty()).then(|| v.to_string()),
+                "res" => {
+                    p.res = v
+                        .split_once('x')
+                        .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
+                        .filter(|(w, h)| (320..=16384).contains(w) && (200..=16384).contains(h));
+                }
+                _ => {
+                    let Ok(v) = v.parse::<i32>() else { continue };
+                    match k {
+                        "power" => p.power = (0..=2).contains(&v).then_some(v as usize),
+                        "co" => p.co = (crate::cpu::CO_RANGE.0..=crate::cpu::CO_RANGE.1).contains(&v).then_some(v),
+                        "ppt" => p.ppt = (crate::cpu::PPT_RANGE.0..=crate::cpu::PPT_RANGE.1).contains(&v).then_some(v),
+                        "hz" => p.hz = (24..=1000).contains(&v).then_some(v as u32),
+                        "hdr" => p.hdr = (0..=1).contains(&v).then_some(v == 1),
+                        "vol" => p.vol = (0..=100).contains(&v).then_some(v as u32),
+                        k => {
+                            if let Some(k) = knob_from(k) {
+                                p.set_knob(k, Some(v));
+                            }
+                        }
                     }
                 }
             }
@@ -157,12 +202,32 @@ fn restore_file() -> Option<PathBuf> {
 /// game starts and whenever its overrides change while it runs. Returns how
 /// many settings changed (settings this PC doesn't have are skipped).
 pub fn apply(amd: &Amd, p: &Profile) -> usize {
+    apply_with(amd, p, true)
+}
+
+fn save_note(note: &Profile) {
+    if let Some(f) = restore_file() {
+        if note.is_empty() {
+            let _ = std::fs::remove_file(f);
+        } else {
+            let _ = std::fs::write(f, note.text());
+        }
+    }
+}
+
+/// `apply`, with the screen mode left alone when `display_too` is false (a
+/// game that is already running keeps its mode; the new one is used at its next launch).
+pub fn apply_with(amd: &Amd, p: &Profile, display_too: bool) -> usize {
     if test_run() {
         return 0;
     }
     let mut note = pending().unwrap_or_default();
     if p.is_empty() && note.is_empty() {
         return 0;
+    }
+    let sys = (!p.system_empty() || !note.system_empty()).then(profsys::Real::new);
+    if let Some(sys) = &sys {
+        profsys::note(sys, p, &mut note, display_too);
     }
     let snap = amd.snapshot();
     let mut changed = 0;
@@ -233,12 +298,11 @@ pub fn apply(amd: &Amd, p: &Profile) -> usize {
         }
     }
     changed += cpu_sets.len();
-    if let Some(f) = restore_file() {
-        if note.is_empty() {
-            let _ = std::fs::remove_file(f);
-        } else {
-            let _ = std::fs::write(f, note.text());
-        }
+    // The note is on disk before anything changes.
+    save_note(&note);
+    if let Some(sys) = &sys {
+        changed += profsys::apply(sys, p, &mut note, display_too);
+        save_note(&note);
     }
     for (k, v) in &p.knobs {
         let st = snap.knob(*k);
@@ -286,6 +350,9 @@ pub fn restore(amd: &Amd) -> bool {
     if let Some(v) = before.ppt {
         crate::cpu::set(crate::cpu::Setting::Ppt, v, || {});
     }
+    if !before.system_empty() {
+        profsys::restore(&profsys::Real::new(), &before);
+    }
     if let Some(f) = restore_file() {
         let _ = std::fs::remove_file(f);
     }
@@ -309,6 +376,15 @@ mod tests {
         p.set_knob(Knob::FpsLimit, None);
         assert_eq!(p.knob(Knob::FpsLimit), None);
         assert_eq!(Profile::parse("Nonsense=3,power=9,Chill=x"), Profile::default());
+        // Screen and sound, and gpu tuning, survive the file.
+        let mut q = Profile { res: Some((2560, 1440)), hz: Some(120), hdr: Some(false), audio: Some("{0.0.0.00000000}.{ab-12}".into()), vol: Some(35), ..Profile::default() };
+        q.set_knob(Knob::PowerLimit, Some(-10));
+        q.set_knob(Knob::MaxClock, Some(2800));
+        assert_eq!(Profile::parse(&q.text()), q);
+        assert!(!q.is_empty() && !q.system_empty());
+        // Nonsense values are dropped, not guessed.
+        assert_eq!(Profile::parse("res=10x10;hz=9999;hdr=5;vol=300;audio="), Profile::default());
+        assert!(Profile { hdr: Some(true), ..Profile::default() }.knobs.is_empty());
         let all = parse_all("12\tFpsLimit=60\r\nbad\r\n13\t\r\n");
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].0, 12);

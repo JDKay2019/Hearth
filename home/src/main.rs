@@ -12,6 +12,7 @@ mod live;
 mod front;
 mod own;
 mod profiles;
+mod profsys;
 mod browser;
 mod audio;
 mod display;
@@ -210,6 +211,13 @@ struct SettingsState {
     /// The Options page is for an app tile that is open now.
     tile_open: bool,
     volume: Option<(f32, bool)>,
+    /// Game settings: the main display's modes and current mode, its HDR, the
+    /// outputs, and whether a game's settings are waiting to be put back.
+    prof_modes: Vec<display::Mode>,
+    prof_cur: Option<display::Mode>,
+    prof_hdr: Option<bool>,
+    prof_outputs: Vec<audio::Device>,
+    prof_waiting: bool,
     outputs: Vec<audio::Device>,
     /// The output's spatial sound (None: it has none).
     spatial: Option<audio::Spatial>,

@@ -138,6 +138,10 @@ impl App {
     }
 
     /// The Resume card beside the running game's logo: a live picture of the
+            // A new screen mode: the home screen refits to it.
+            if prof.res.is_some() || prof.hz.is_some() {
+                self.refit = 2;
+            }
     /// game (filled in by live_tick), "Resume" and how long it has been played.
     /// Returns the picture's box.
     pub(crate) fn resume_card(&mut self, ui: &egui::Ui, p: &Painter, g: &Game, screen: Rect, s: f32) -> Rect {
@@ -155,6 +159,11 @@ impl App {
         // Beside it: Resume, and the play time.
         let x = frame.right() + 32.0 * s;
         let y = frame.top() + 40.0 * s;
+            // Nothing started: its settings go back now, not after the wait.
+            if profiles::pending().is_some() && profiles::restore(&self.amd) {
+                self.profile_on = None;
+                self.refit = 2;
+            }
         let resume = p.text(Pos2::new(x, y), Align2::LEFT_CENTER, "Resume", FontId::new(44.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
         let name = files::fit(p, &g.name, &FontId::proportional(24.0 * s), screen.right() - x - theme::MARGIN * s);
         let named = p.text(Pos2::new(x, resume.bottom() + 20.0 * s), Align2::LEFT_CENTER, name, FontId::proportional(24.0 * s), theme::TEXT_SOFT);

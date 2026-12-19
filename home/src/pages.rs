@@ -229,6 +229,13 @@ pub(crate) enum Action {
     /// Game settings: the power mode, an AMD setting (index into profiles::KNOBS), clearing them.
     ProfPower,
     ProfKnob(u8),
+    /// Game settings: screen mode, HDR, audio output and volume; putting back what a game changed.
+    ProfRes,
+    ProfHz,
+    ProfHdr,
+    ProfAudio,
+    ProfVol,
+    ProfRevert,
     /// Processor rows: 0 Curve Optimizer, 1 power limit (on Processor and Game overrides).
     CpuSet(u8),
     ProfCpu(u8),
@@ -287,6 +294,11 @@ impl Action {
                 | Action::OvColor(_)
                 |             Action::ProfPower
                 | Action::ProfKnob(_)
+                | Action::ProfRes
+                | Action::ProfHz
+                | Action::ProfHdr
+                | Action::ProfAudio
+                | Action::ProfVol
                 | Action::CpuSet(_)
                 | Action::ProfCpu(_)
                 | Action::LibShow
@@ -710,12 +722,27 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
         Page::GameSettings if vs.game_pick == 0 => vec![],
         Page::GameSettings => {
             let mut v = vec![it("Power mode", Action::ProfPower)];
+            v.push(sec("Screen and sound"));
+            v.push(it("Resolution", Action::ProfRes));
+            v.push(it("Refresh rate", Action::ProfHz));
+            v.push(it("HDR", Action::ProfHdr));
+            v.push(it("Audio output", Action::ProfAudio));
+            v.push(it("Volume", Action::ProfVol));
             v.push(sec("Graphics (AMD Software)"));
-            v.extend(profiles::KNOBS.iter().enumerate().map(|(i, (_, label))| it(label, Action::ProfKnob(i as u8))));
+            for (i, (k, label)) in profiles::KNOBS.iter().enumerate() {
+                if *k == amd::Knob::PowerLimit {
+                    v.push(sec("GPU tuning (AMD Software)"));
+                }
+                v.push(it(label, Action::ProfKnob(i as u8)));
+            }
             if cpu::available() {
                 v.push(sec("Processor (Ryzen Master)"));
                 v.push(it("Curve Optimizer", Action::ProfCpu(0)));
                 v.push(it("Power limit", Action::ProfCpu(1)));
+            }
+            v.push(sec("Overrides"));
+            if vs.prof_waiting {
+                v.push(it("Put usual settings back now", Action::ProfRevert));
             }
             v.push(it("Clear all overrides", Action::ProfClear));
             v.push(it("Back", Action::Back));
@@ -828,6 +855,10 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
             Action::Scale => vs.scale.is_some(),
             _ => true,
         });
+        // A game changed the screen or sound and they haven't come back yet.
+        // (Also the way out if the screen was ever left in a wrong mode.)
+        let at = v.len() - 1;
+        v.insert(at, it(if vs.prof_waiting { "Put usual game settings back" } else { "Back to the saved mode" }, Action::ProfRevert));
     }
     v
 }

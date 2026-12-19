@@ -53,9 +53,13 @@ asks something, it's shown again).
 **Stats overlay** (its settings). It starts on the game each time the overlay
 opens. There the game
 gets its own settings in place of your usual ones: Windows power mode;
+the **screen** (resolution and refresh rate, say 120 Hz for a game and your
+usual 60 for everything else; HDR on or off) and **sound** (the audio output,
+such as the TV or a headset, and its volume);
 the AMD graphics settings (frame rate limit, Radeon Chill and its FPS range,
 Anti-Lag, vertical sync, FSR upscaling and frame generation, Fluid Motion
-Frames, Super Resolution, Boost, Image Sharpening); and, with AMD's Ryzen Master
+Frames, Super Resolution, Boost, Image Sharpening); the GPU's **power limit**
+and **max clock** (as in GPU tuning); and, with AMD's Ryzen Master
 SDK, the processor's Curve Optimizer and power limit. Every row starts at
 **Usual** (your normal setting; Left past the lowest value goes back to it), and
 an overridden row is marked **OVERRIDE**. Changes apply at once. Next time,
@@ -67,6 +71,18 @@ comes back even if Hearth was closed in between. While a game's overrides
 are on, the usual setting it overrides is marked **GAME OVERRIDE** on
 Performance for **All games** and can't be changed there. Kept in `game-settings.txt` beside
 `home.ini`.
+
+The screen mode is switched for this sign-in only (never saved) just before the
+game starts. A mode the screen doesn't list is never tried, and a refresh rate
+the resolution lacks becomes the nearest one it has. A game that is already
+running keeps its screen mode when you edit its overrides; the change is used
+at its next start. An audio device that isn't plugged in is skipped. If the
+game never starts, everything goes back at once; otherwise when it ends or, if
+Hearth was restarted, when it next sees no game running. **Put usual settings
+back now** (on the game's overrides) and **Put usual game settings back** /
+**Back to the saved mode** (Settings › Video) do it by hand; the last one also
+sets the screen to its saved mode when nothing is noted, the way out of a wrong
+resolution.
 
 **Your games** holds games that aren't in a launcher's library: the non-Steam
 games you added to Steam (read from Steam's own list; they start through Steam,

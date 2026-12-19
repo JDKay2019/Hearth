@@ -95,6 +95,13 @@ pub(crate) fn perf_subtitle(s: &amd::Snapshot) -> String {
     parts.join("  ·  ")
 }
 
+/// The next (dir > 0) or previous value round "Usual" (None) followed by `all`.
+pub(crate) fn cycle<T: Clone + PartialEq>(all: &[T], cur: Option<T>, dir: i32) -> Option<T> {
+    let at = cur.and_then(|c| all.iter().position(|x| *x == c)).map_or(0, |i| i + 1) as i32;
+    let j = (at + dir).rem_euclid(all.len() as i32 + 1);
+    (j > 0).then(|| all[(j - 1) as usize].clone())
+}
+
 pub(crate) fn cpu_setting(i: u8) -> cpu::Setting {
     if i == 0 { cpu::Setting::Co } else { cpu::Setting::Ppt }
 }
@@ -250,6 +257,24 @@ impl App {
                 None => "Usual".into(),
                 Some(i) => ["Best efficiency", "Balanced", "Best performance"][i.min(2)].into(),
             },
+            Action::ProfRes => match profiles::get(self.settings.game_pick).res {
+                None => "Usual".into(),
+                Some((w, h)) => format!("{w} \u{00D7} {h}"),
+            },
+            Action::ProfHz => match profiles::get(self.settings.game_pick).hz {
+                None => "Usual".into(),
+                Some(hz) => format!("{hz} Hz"),
+            },
+            Action::ProfHdr => match (profiles::get(self.settings.game_pick).hdr, self.settings.prof_hdr) {
+                (None, None) => "Not supported".into(),
+                (None, _) => "Usual".into(),
+                (Some(v), _) => on_off(v),
+            },
+            Action::ProfAudio => match profiles::get(self.settings.game_pick).audio {
+                None => "Usual".into(),
+                Some(id) => st.prof_outputs.iter().find(|d| d.id == id).map_or("Not connected".into(), |d| d.name.clone()),
+            },
+            Action::ProfVol => profiles::get(self.settings.game_pick).vol.map_or("Usual".into(), |v| format!("{v}%")),
             Action::ProfKnob(i) => {
                 let k = profiles::KNOBS[i as usize].0;
                 let snap = self.profile_view(self.settings.game_pick);
@@ -357,6 +382,18 @@ impl App {
 
     /// Left (-1) / Right (+1) on a settings row. A acts as +1 (or a toggle).
     pub(crate) fn adjust(&mut self, a: Action, dir: i32) {
+        // A screen or sound setting the running game holds says so instead of changing.
+        let held: Option<fn(&profiles::Profile) -> bool> = match a {
+            Action::Volume => Some(|g| g.vol.is_some()),
+            Action::Output => Some(|g| g.audio.is_some()),
+            Action::Hdr => Some(|g| g.hdr.is_some()),
+            _ => None,
+        };
+        if let Some(f) = held {
+            if self.overridden_sys(f) {
+                return;
+            }
+        }
         let dry = self.dry_run;
         if matches!(a, Action::GuideProvider | Action::GuideModel | Action::GuideServer | Action::GuideWeb | Action::GuideSpoilers) {
             self.guide_adjust(a, dir);
@@ -457,6 +494,45 @@ impl App {
                 let i = p.power.map_or(0, |m| m as i32 + 1);
                 let j = (i + dir).rem_euclid(4);
                 p.power = (j > 0).then(|| (j - 1) as usize);
+                profiles::set(id, p);
+                self.profile_live(id);
+            }
+            Action::ProfRes | Action::ProfHz | Action::ProfHdr | Action::ProfAudio | Action::ProfVol => {
+                let id = self.settings.game_pick;
+                let mut p = profiles::get(id);
+                match a {
+                    Action::ProfRes => {
+                        let all: Vec<_> = display::resolutions(&self.settings.prof_modes);
+                        p.res = cycle(&all, p.res, dir);
+                    }
+                    Action::ProfHz => {
+                        let cur = self.settings.prof_cur.map_or((0, 0), |m| (m.w, m.h));
+                        let (w, h) = p.res.unwrap_or(cur);
+                        let all: Vec<_> = display::rates(&self.settings.prof_modes, w, h);
+                        p.hz = cycle(&all, p.hz, dir);
+                    }
+                    Action::ProfHdr => {
+                        if self.settings.prof_hdr.is_none() {
+                            return;
+                        }
+                        p.hdr = cycle(&[true, false], p.hdr, dir);
+                    }
+                    Action::ProfAudio => {
+                        let all: Vec<_> = self.settings.prof_outputs.iter().map(|d| d.id.clone()).collect();
+                        p.audio = cycle(&all, p.audio.clone(), dir);
+                    }
+                    _ => {
+                        p.vol = match p.vol {
+                            // From Usual: a step from the volume now.
+                            None => audio::volume().map(|(v, _)| (((v * 20.0).round() as i32 + dir).clamp(0, 20) * 5) as u32),
+                            Some(v) => {
+                                let n = (v as i32 + 5 * dir).clamp(0, 100) as u32;
+                                // Left past silence: Usual.
+                                if n == v && dir < 0 { None } else { Some(n) }
+                            }
+                        };
+                    }
+                }
                 profiles::set(id, p);
                 self.profile_live(id);
             }
@@ -810,6 +886,9 @@ impl App {
     }
 
     pub(crate) fn apply_video(&mut self) {
+        if self.settings.pending != self.settings.current && self.overridden_sys(|g| g.res.is_some() || g.hz.is_some()) {
+            return;
+        }
         let st = &self.settings;
         let (Some(p), Some(c)) = (st.pending, st.current) else { return };
         if p == c {
@@ -963,7 +1042,7 @@ impl App {
         // A game started some other way (from Steam, say) gets its overrides once it shows up.
         if !self.restore_due && running != 0 && running != self.profile_checked {
             self.profile_checked = running;
-            if !profiles::get(running).is_empty() && profiles::apply(&self.amd, &profiles::get(running)) > 0 {
+            if !profiles::get(running).is_empty() && profiles::apply_with(&self.amd, &profiles::get(running), false) > 0 {
                 self.profile_on = Some((running, Instant::now(), true));
                 self.toast(format!("{}: its overrides are on", self.game_name(running)));
             }
@@ -982,7 +1061,8 @@ impl App {
         if self.dry_run || id == 0 || self.running.load(Ordering::Relaxed) != id {
             return;
         }
-        profiles::apply(&self.amd, &profiles::get(id));
+        // The screen mode stays as it is while the game runs.
+        profiles::apply_with(&self.amd, &profiles::get(id), false);
         self.profile_on = profiles::pending().map(|_| (id, Instant::now(), true));
     }
 
@@ -1016,6 +1096,28 @@ impl App {
                 if i == 0 { on.co } else { on.ppt }.map(|_| "GAME OVERRIDE")
             }
             Action::ProfPower => profiles::get(self.settings.game_pick).power.map(|_| "OVERRIDE"),
+            Action::ProfRes | Action::ProfHz | Action::ProfHdr | Action::ProfAudio | Action::ProfVol => {
+                let p = profiles::get(self.settings.game_pick);
+                match a {
+                    Action::ProfRes => p.res.is_some(),
+                    Action::ProfHz => p.hz.is_some(),
+                    Action::ProfHdr => p.hdr.is_some(),
+                    Action::ProfAudio => p.audio.is_some(),
+                    _ => p.vol.is_some(),
+                }
+                .then_some("OVERRIDE")
+            }
+            Action::Resolution | Action::RefreshRate | Action::Hdr | Action::Output | Action::Volume => {
+                let on = self.held_by_game()?;
+                match a {
+                    Action::Resolution => on.res.is_some(),
+                    Action::RefreshRate => on.hz.is_some(),
+                    Action::Hdr => on.hdr.is_some(),
+                    Action::Output => on.audio.is_some(),
+                    _ => on.vol.is_some(),
+                }
+                .then_some("GAME OVERRIDE")
+            }
             Action::ProfKnob(i) => profiles::get(self.settings.game_pick).knob(profiles::KNOBS[i as usize].0).map(|_| "OVERRIDE"),
             Action::PowerMode | Action::Amd(_) => {
                 let (id, _, _) = self.profile_on?;
@@ -1028,6 +1130,64 @@ impl App {
             }
             _ => None,
         }
+    }
+
+    /// What the running game's settings hold now (a test run: what it would hold).
+    fn held_by_game(&self) -> Option<profiles::Profile> {
+        let (id, _, _) = self.profile_on?;
+        if self.dry_run { Some(profiles::get(id)) } else { profiles::pending() }
+    }
+
+    /// Is this screen or sound setting held by the running game's override?
+    /// Then it says so instead of changing it (the game's value comes back
+    /// with the usual one when it ends).
+    pub(crate) fn overridden_sys(&mut self, held: impl Fn(&profiles::Profile) -> bool) -> bool {
+        let Some(on) = self.held_by_game() else { return false };
+        if !held(&on) {
+            return false;
+        }
+        let name = self.game_name(self.profile_on.map_or(0, |p| p.0));
+        self.toast(format!("{name} overrides this while it runs: change it with Settings for: {name}"));
+        true
+    }
+
+    /// Read what Game settings offers: the main display's modes and HDR, the
+    /// outputs, and whether a game's settings are waiting to be put back.
+    pub(crate) fn read_prof_env(&mut self) {
+        let st = &mut self.settings;
+        let sys = profsys::Real::new();
+        st.prof_modes = profsys::Sys::modes(&sys);
+        st.prof_cur = profsys::Sys::mode(&sys);
+        st.prof_hdr = profsys::Sys::hdr(&sys);
+        st.prof_outputs = audio::outputs();
+        st.prof_waiting = profiles::pending().is_some_and(|p| !p.is_empty());
+    }
+
+    /// "Put usual settings back now": what a game's settings changed, and when
+    /// nothing is noted and no game runs, the display's saved mode (the way out
+    /// if a note was ever lost).
+    pub(crate) fn put_usual_back(&mut self) {
+        let running = self.running.load(Ordering::Relaxed);
+        if self.dry_run {
+            self.toast("Test run: nothing was changed, so nothing to put back".into());
+        } else if profiles::pending().is_some() {
+            if profiles::restore(&self.amd) {
+                self.profile_on = None;
+                self.refit = 2;
+                self.toast("Your usual settings are back".into());
+            } else {
+                self.toast("Not ready yet: try again in a moment".into());
+            }
+        } else if running == 0 {
+            profsys::Sys::revert_mode(&profsys::Real::new());
+            system::log("game settings: display back to its saved mode (asked for)");
+            self.refit = 2;
+            self.toast("The screen is back to its saved mode".into());
+        } else {
+            self.toast("Nothing to put back: the game has no overrides on now".into());
+        }
+        self.read_prof_env();
+        self.menu = Some(Menu::at(if running != 0 && self.overlay { Page::GameSettings } else { Page::Video }, 0));
     }
 
     pub(crate) fn cpu_subtitle(&self) -> (String, Color32) {
@@ -1078,5 +1238,23 @@ impl App {
         v.push((1, "All games".into()));
         v.push((2, "Stats overlay".into()));
         v
+    }
+}
+
+#[cfg(test)]
+mod prof_tests {
+    use super::cycle;
+
+    #[test]
+    fn cycle_runs_round_usual() {
+        let all = [1, 2, 3];
+        assert_eq!(cycle(&all, None, 1), Some(1));
+        assert_eq!(cycle(&all, Some(1), 1), Some(2));
+        assert_eq!(cycle(&all, Some(3), 1), None);
+        assert_eq!(cycle(&all, None, -1), Some(3));
+        assert_eq!(cycle(&all, Some(1), -1), None);
+        // A value that is no longer offered counts as Usual.
+        assert_eq!(cycle(&all, Some(9), 1), Some(1));
+        assert_eq!(cycle::<i32>(&[], None, 1), None);
     }
 }
