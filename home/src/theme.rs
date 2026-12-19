@@ -20,14 +20,11 @@ pub const RAISED_HI: Color32 = Color32::from_rgb(42, 46, 58);
 pub const LINE: Color32 = Color32::from_rgba_premultiplied(30, 30, 34, 30);
 
 pub const TEXT: Color32 = Color32::from_rgb(242, 242, 245);
-pub const TEXT_SOFT: Color32 = Color32::from_rgb(200, 201, 207);
 /// The height of the top bar's centre line (titles, sections, status, clock), in
 /// points at scale 1: the same on every view.
 pub const BAR_Y: f32 = 54.0;
 /// Space between the screen's sides and what's on it, at scale 1: every view.
 pub const MARGIN: f32 = 80.0;
-pub const TEXT_MUTED: Color32 = Color32::from_rgb(146, 148, 158);
-pub const TEXT_OFF: Color32 = Color32::from_rgb(98, 100, 110);
 
 pub const GOOD: Color32 = Color32::from_rgb(70, 200, 120);
 pub const BAD: Color32 = Color32::from_rgb(232, 72, 72);
@@ -65,6 +62,46 @@ pub fn ease_out(t: f32) -> f32 {
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
     Color32::from_rgb(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()))
+}
+
+static HIGH_CONTRAST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static REDUCE_MOTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Settings › Interface › High contrast: lighter secondary text.
+pub fn set_high_contrast(on: bool) {
+    HIGH_CONTRAST.store(on, Ordering::Relaxed);
+}
+
+pub fn high_contrast() -> bool {
+    HIGH_CONTRAST.load(Ordering::Relaxed)
+}
+
+/// Settings › Interface › Reduce motion: no sliding or fading, things just change.
+pub fn set_reduce_motion(on: bool) {
+    REDUCE_MOTION.store(on, Ordering::Relaxed);
+}
+
+pub fn reduce_motion() -> bool {
+    REDUCE_MOTION.load(Ordering::Relaxed)
+}
+
+/// An animation length: nothing when motion is reduced.
+pub fn dur(secs: f32) -> f32 {
+    if reduce_motion() { 0.0 } else { secs }
+}
+
+/// Secondary text (ordinary or high contrast).
+pub fn text_soft() -> Color32 {
+    if high_contrast() { Color32::from_rgb(235, 236, 240) } else { Color32::from_rgb(200, 201, 207) }
+}
+
+pub fn text_muted() -> Color32 {
+    if high_contrast() { Color32::from_rgb(214, 216, 224) } else { Color32::from_rgb(146, 148, 158) }
+}
+
+/// Text of something switched off or unavailable: still readable in high contrast.
+pub fn text_off() -> Color32 {
+    if high_contrast() { Color32::from_rgb(168, 170, 180) } else { Color32::from_rgb(98, 100, 110) }
 }
 
 static ACCENT: AtomicU32 = AtomicU32::new(0xFF7A3D);
@@ -230,7 +267,7 @@ pub fn slider(p: &Painter, track: Rect, frac: f32, active: bool, s: f32) {
 
 /// A section caption ("FRAME RATE") at `pos` (left, centre).
 pub fn caption(p: &Painter, pos: Pos2, text: &str, s: f32) -> Rect {
-    p.text(pos, Align2::LEFT_CENTER, text, FontId::proportional(24.0 * s), TEXT_MUTED)
+    p.text(pos, Align2::LEFT_CENTER, text, FontId::proportional(24.0 * s), text_muted())
 }
 
 /// Capitals spread a little (egui has no letter spacing): thin spaces between letters.
@@ -271,5 +308,50 @@ mod tests {
         set_accent(EMBER);
         assert_eq!(on_accent(), INK); // dark text on the ember orange
         assert_eq!(spaced("AB C"), "A\u{200A}B C");
+    }
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+
+    fn lum(c: Color32) -> f32 {
+        let f = |v: u8| {
+            let v = v as f32 / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b())
+    }
+    fn ratio(a: Color32, b: Color32) -> f32 {
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn high_contrast_reaches_aaa_on_the_dark_surface_and_motion_switch_works() {
+        set_high_contrast(true);
+        assert!(ratio(text_muted(), SURFACE) >= 7.0, "{}", ratio(text_muted(), SURFACE));
+        assert!(ratio(text_off(), SURFACE) >= 4.5);
+        set_high_contrast(false);
+        assert!(ratio(text_muted(), SURFACE) < 7.0);
+        set_reduce_motion(true);
+        assert_eq!(dur(0.2), 0.0);
+        set_reduce_motion(false);
+        assert_eq!(dur(0.2), 0.2);
+    }
+}
+
+/// `Context::animate_*_with_time` that honours Reduce motion.
+pub trait Motion {
+    fn animate_bool_m(&self, id: eframe::egui::Id, value: bool, secs: f32) -> f32;
+    fn animate_value_m(&self, id: eframe::egui::Id, value: f32, secs: f32) -> f32;
+}
+
+impl Motion for eframe::egui::Context {
+    fn animate_bool_m(&self, id: eframe::egui::Id, value: bool, secs: f32) -> f32 {
+        self.animate_bool_with_time(id, value, dur(secs))
+    }
+    fn animate_value_m(&self, id: eframe::egui::Id, value: f32, secs: f32) -> f32 {
+        self.animate_value_with_time(id, value, dur(secs))
     }
 }

@@ -1,6 +1,7 @@
 //! Home screen parts: the top bar, Open now (switch and close), section tiles.
 
 use super::*;
+use crate::theme::Motion;
 
 /// What's playing, in a line: title · artist · in app.
 pub(crate) fn now_line(m: &media::Now) -> String {
@@ -52,7 +53,7 @@ impl App {
         let width = icons.len() as f32 * step + pct.as_ref().map_or(0.0, |g| step + g.size().x + 6.0 * s) + pad * 2.0 - (step - ih);
         let pill = Rect::from_min_max(Pos2::new(clock.left() - 24.0 * s - width, cy - 28.0 * s), Pos2::new(clock.left() - 24.0 * s, cy + 28.0 * s));
         let round = theme::radius(28.0 * s);
-        let lift = ui.ctx().animate_bool_with_time(Id::unique("status-focus"), focused, 0.12);
+        let lift = ui.ctx().animate_bool_m(Id::unique("status-focus"), focused, 0.12);
         p.rect_filled(pill, round, Color32::from_rgba_premultiplied(0, 0, 0, 110));
         p.rect_stroke(pill, round, Stroke::new(1.0 * s, Color32::from_white_alpha(32)), StrokeKind::Inside);
         if lift > 0.0 {
@@ -83,7 +84,7 @@ impl App {
         }
         if let (Some((pct, charging)), Some(g)) = (self.battery, pct) {
             icons::battery(p, Pos2::new(x, cy), ih, pct, charging, ink);
-            let tx = if focused { Color32::from_gray(60) } else { theme::TEXT_SOFT };
+            let tx = if focused { Color32::from_gray(60) } else { theme::text_soft() };
             p.galley(Pos2::new(x + ih / 2.0 + 8.0 * s, cy - g.size().y / 2.0), g, tx);
         }
         if mouse_clicked(ui, pill, Id::unique("status-bar")) {

@@ -155,13 +155,13 @@ impl App {
         };
         for (b, label) in list.iter().filter(|_| hints) {
             if *b == "\u{2195}" {
-                let r = p.text(Pos2::new(x, hint_y), Align2::LEFT_CENTER, format!("\u{2191}\u{2193}  {label}"), FontId::proportional(24.0 * s), theme::TEXT_MUTED);
+                let r = p.text(Pos2::new(x, hint_y), Align2::LEFT_CENTER, format!("\u{2191}\u{2193}  {label}"), FontId::proportional(24.0 * s), theme::text_muted());
                 x = r.right() + 36.0 * s;
                 continue;
             }
             let w = prompts::width(p, b, 15.0 * s, style);
             let g = prompts::draw(p, Pos2::new(x + w / 2.0, hint_y), 15.0 * s, b, style);
-            let r = p.text(Pos2::new(g.right() + 10.0 * s, hint_y), Align2::LEFT_CENTER, *label, FontId::proportional(24.0 * s), theme::TEXT_SOFT);
+            let r = p.text(Pos2::new(g.right() + 10.0 * s, hint_y), Align2::LEFT_CENTER, *label, FontId::proportional(24.0 * s), theme::text_soft());
             if self.m.click(Rect::from_min_max(Pos2::new(g.left(), hint_y - 16.0 * s), Pos2::new(r.right(), hint_y + 16.0 * s))) {
                 self.click_navs.extend(hint_nav(b));
             }
@@ -194,7 +194,7 @@ impl App {
                 y += h.max(40.0 * s) + 24.0 * s;
             }
             if wide {
-                let g = wrap("Steam signs you in on its own page, kept hidden behind this one: Hearth never sees your password. You stay signed in, and new messages show up here even when Friends is closed.", 21.0, theme::TEXT_MUTED, text_w - 64.0 * s);
+                let g = wrap("Steam signs you in on its own page, kept hidden behind this one: Hearth never sees your password. You stay signed in, and new messages show up here even when Friends is closed.", 21.0, theme::text_muted(), text_w - 64.0 * s);
                 p.galley(Pos2::new(area.left() + 64.0 * s, y + 12.0 * s), g, Color32::WHITE);
             }
             p.rect_filled(qr, theme::radius(18.0 * s), Color32::WHITE);
@@ -221,11 +221,11 @@ impl App {
         let online = f.as_ref().is_some_and(|f| f.online());
         let dot = c + Vec2::splat(r * 0.72);
         p.circle_filled(dot, 8.0 * s, theme::SURFACE);
-        p.circle_filled(dot, 5.5 * s, if online { theme::GOOD } else { theme::TEXT_OFF });
+        p.circle_filled(dot, 5.5 * s, if online { theme::GOOD } else { theme::text_off() });
         let tx = area.left() + r * 2.0 + 20.0 * s;
         p.text(Pos2::new(tx, c.y - 14.0 * s), Align2::LEFT_CENTER, files::fit(p, &name, &bold(if wide { 34.0 } else { 28.0 }), area.right() - tx), bold(if wide { 34.0 } else { 28.0 }), Color32::WHITE);
         let status = f.as_ref().map_or_else(String::new, |f| f.status());
-        p.text(Pos2::new(tx, c.y + 18.0 * s), Align2::LEFT_CENTER, status, FontId::proportional(21.0 * s), if online { theme::GOOD } else { theme::TEXT_MUTED });
+        p.text(Pos2::new(tx, c.y + 18.0 * s), Align2::LEFT_CENTER, status, FontId::proportional(21.0 * s), if online { theme::GOOD } else { theme::text_muted() });
         let line_y = area.top() + r * 2.0 + 22.0 * s;
         p.line_segment([Pos2::new(area.left(), line_y), Pos2::new(area.right(), line_y)], Stroke::new(1.0, theme::RAISED_HI));
 
@@ -240,7 +240,7 @@ impl App {
                 steamchat::Status::Offline => "Reconnecting to Steam\u{2026}",
                 _ => "Loading messages\u{2026}",
             };
-            p.text(Pos2::new(area.center().x, (top + bottom) / 2.0), Align2::CENTER_CENTER, note, FontId::proportional(24.0 * s), theme::TEXT_MUTED);
+            p.text(Pos2::new(area.center().x, (top + bottom) / 2.0), Align2::CENTER_CENTER, note, FontId::proportional(24.0 * s), theme::text_muted());
         }
         let accent = theme::accent();
         let light = accent.r() as f32 * 0.299 + accent.g() as f32 * 0.587 + accent.b() as f32 * 0.114 > 170.0;
@@ -265,7 +265,7 @@ impl App {
                 }
                 y -= 26.0 * s;
                 let (pos, align) = if mine { (Pos2::new(area.right() - 6.0 * s, y + 12.0 * s), Align2::RIGHT_CENTER) } else { (Pos2::new(area.left() + 6.0 * s, y + 12.0 * s), Align2::LEFT_CENTER) };
-                clip.text(pos, align, when, FontId::proportional(18.0 * s), if m.failed { theme::WARN } else { theme::TEXT_OFF });
+                clip.text(pos, align, when, FontId::proportional(18.0 * s), if m.failed { theme::WARN } else { theme::text_off() });
             }
             let ink = if mine && light { theme::INK } else { Color32::WHITE };
             let g = wrap(&m.text, if wide { 25.0 } else { 22.0 }, ink, max_w - pad.x * 2.0);
@@ -284,10 +284,10 @@ impl App {
         if self.chat_scroll > 0 {
             let c = Pos2::new(area.center().x, bottom + 22.0 * s);
             let label = "Newer messages below";
-            let g = p.layout_no_wrap(label.into(), FontId::proportional(19.0 * s), theme::TEXT_SOFT);
+            let g = p.layout_no_wrap(label.into(), FontId::proportional(19.0 * s), theme::text_soft());
             let pill = Rect::from_center_size(c, g.size() + Vec2::new(32.0 * s, 12.0 * s));
             p.rect_filled(pill, CornerRadius::same((pill.height() / 2.0) as u8), theme::RAISED);
-            p.galley(pill.center() - g.size() / 2.0, g, theme::TEXT_SOFT);
+            p.galley(pill.center() - g.size() / 2.0, g, theme::text_soft());
         }
         // Mark as read while it's on screen.
         if let Some(e) = &self.chat_engine {

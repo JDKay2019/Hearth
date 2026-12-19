@@ -1,6 +1,7 @@
 //! Menu drawing and actions: draw the menu, run an action, open a page, go back, Quick Settings actions.
 
 use super::*;
+use crate::theme::Motion;
 
 impl App {
     /// Quick Settings rows that act without closing the menu.
@@ -91,7 +92,7 @@ impl App {
 
     /// The side menu: a panel on the right of `screen`, with its title, rows and values.
     pub(crate) fn draw_menu(&mut self, ui: &egui::Ui, p: &egui::Painter, screen: Rect, s: f32) {
-        let open = theme::ease_out(ui.ctx().animate_bool_with_time(Id::unique("menu-open"), self.menu.is_some(), 0.2));
+        let open = theme::ease_out(ui.ctx().animate_bool_m(Id::unique("menu-open"), self.menu.is_some(), 0.2));
         if self.menu.is_some() {
             self.menu_last = self.menu.clone();
         } else if open > 0.01 && self.menu_last.is_some() {
@@ -134,29 +135,29 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                     Some((format!("{what}. Reverting in {left} s"), theme::WARN))
                 }
                 (Page::HdrCal, _) => Some(match self.settings.reported {
-                    Some(c) => (format!("Windows now: {} \u{00B7} {} \u{00B7} {}", trim_nits(c.min), trim_nits(c.peak), hdrcal::nits(c.full)), theme::TEXT_MUTED),
+                    Some(c) => (format!("Windows now: {} \u{00B7} {} \u{00B7} {}", trim_nits(c.min), trim_nits(c.peak), hdrcal::nits(c.full)), theme::text_muted()),
                     None => ("Turn on HDR to calibrate".to_string(), theme::WARN),
                 }),
                 (Page::InGame, _) => {
                     let running = self.running.load(Ordering::Relaxed);
                     let name = self.all_games.iter().find(|g| g.appid == running).map(|g| g.name.clone()).unwrap_or_else(|| "Your game".into());
-                    Some((format!("Playing {name}"), theme::TEXT_MUTED))
+                    Some((format!("Playing {name}"), theme::text_muted()))
                 }
                 (Page::Performance, _) if self.profile_on.is_some_and(|(id, _, _)| !profiles::get(id).is_empty()) && (self.dry_run || profiles::pending().is_some()) => Some((format!("Your usual settings \u{00B7} {} overrides some while it runs", self.game_name(self.profile_on.map_or(0, |p| p.0))), theme::WARN)),
-                (Page::Performance, _) => Some((perf_subtitle(&self.amd.snapshot()), theme::TEXT_MUTED)),
-                (Page::GpuTuning, _) => Some(("AMD's own tuning, as in Adrenalin".to_string(), theme::TEXT_MUTED)),
-            (Page::Scaling, _) => Some(("AMD's driver settings, for every game".to_string(), theme::TEXT_MUTED)),
+                (Page::Performance, _) => Some((perf_subtitle(&self.amd.snapshot()), theme::text_muted())),
+                (Page::GpuTuning, _) => Some(("AMD's own tuning, as in Adrenalin".to_string(), theme::text_muted())),
+            (Page::Scaling, _) => Some(("AMD's driver settings, for every game".to_string(), theme::text_muted())),
             (Page::Cpu, _) => Some(self.cpu_subtitle()),
-            (Page::StatsOverlay, _) => Some(("Shown here while this page is open".to_string(), theme::TEXT_MUTED)),
-                (Page::Launchers, _) => Some(("Steam installs through Steam; SteamCMD is the fail-safe".to_string(), theme::TEXT_MUTED)),
-                (Page::GogAccount, _) => gog::user().map(|u| (format!("Signed in as {u}"), theme::TEXT_MUTED)),
-                (Page::SteamAccount, _) => library::steam_account().map(|a| (format!("Hearth's downloads sign in as {a}"), theme::TEXT_MUTED)),
-                (Page::SteamDownload, _) => self.settings.steam_pick.as_ref().map(|(id, name)| (format!("{name} \u{00B7} {}", steamcmd::status(*id).map(|p| steam_line(&p)).unwrap_or_default()), theme::TEXT_MUTED)),
-                (Page::GameSettings, _) if self.settings.game_pick == 0 => Some(("Start a game to give it its own settings".to_string(), theme::TEXT_MUTED)),
+            (Page::StatsOverlay, _) => Some(("Shown here while this page is open".to_string(), theme::text_muted())),
+                (Page::Launchers, _) => Some(("Steam installs through Steam; SteamCMD is the fail-safe".to_string(), theme::text_muted())),
+                (Page::GogAccount, _) => gog::user().map(|u| (format!("Signed in as {u}"), theme::text_muted())),
+                (Page::SteamAccount, _) => library::steam_account().map(|a| (format!("Hearth's downloads sign in as {a}"), theme::text_muted())),
+                (Page::SteamDownload, _) => self.settings.steam_pick.as_ref().map(|(id, name)| (format!("{name} \u{00B7} {}", steamcmd::status(*id).map(|p| steam_line(&p)).unwrap_or_default()), theme::text_muted())),
+                (Page::GameSettings, _) if self.settings.game_pick == 0 => Some(("Start a game to give it its own settings".to_string(), theme::text_muted())),
                 (Page::GameSettings, _) => Some((if self.all_games.iter().any(|g| g.appid == self.settings.game_pick) { format!("Only for {}, while it runs", self.game_name(self.settings.game_pick)) } else { "Only for this game, while it runs".into() }, theme::accent())),
-                (Page::GameOptions, _) => self.all_games.iter().find(|g| g.appid == self.settings.game_pick).map(|g| (g.name.clone(), theme::TEXT_MUTED)),
-                (Page::Hidden, _) => Some(("A shows a game in the library again".to_string(), theme::TEXT_MUTED)),
-                (Page::Music, _) => media::current().map(|m| (now_line(&m), theme::TEXT_MUTED)),
+                (Page::GameOptions, _) => self.all_games.iter().find(|g| g.appid == self.settings.game_pick).map(|g| (g.name.clone(), theme::text_muted())),
+                (Page::Hidden, _) => Some(("A shows a game in the library again".to_string(), theme::text_muted())),
+                (Page::Music, _) => media::current().map(|m| (now_line(&m), theme::text_muted())),
                 (Page::GogDownload, _) => self.settings.gog_pick.as_ref().map(|(id, name)| {
                     let line = gog::status(id).map(|p| {
                         let mut t = p.label();
@@ -165,32 +166,32 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                         }
                         t
                     });
-                    (format!("{name} \u{00B7} {}", line.unwrap_or_default()), theme::TEXT_MUTED)
+                    (format!("{name} \u{00B7} {}", line.unwrap_or_default()), theme::text_muted())
                 }),
-                (Page::Notifications, _) => Some((self.settings.notif_rows.get(m.sel).map_or("What was shown over a game or as a toast".to_string(), |e| e.text.clone()), theme::TEXT_MUTED)),
+                (Page::Notifications, _) => Some((self.settings.notif_rows.get(m.sel).map_or("What was shown over a game or as a toast".to_string(), |e| e.text.clone()), theme::text_muted())),
                 (Page::Lists, _) => {
                     let item = page_items(m.page, &self.qs, &self.netui, &self.settings).get(m.sel).map(|i| i.action);
                     let hint = match item {
                         Some(Action::ListOpen(i)) => self.settings.list_rows.get(i as usize).map(|r| lists::Smart::of(r.3).map_or("Made by you: add games from a game's Options", |s| s.hint())),
                         _ => None,
                     };
-                    Some((hint.unwrap_or("Rows on the home screen: smart lists fill themselves").to_string(), theme::TEXT_MUTED))
+                    Some((hint.unwrap_or("Rows on the home screen: smart lists fill themselves").to_string(), theme::text_muted()))
                 }
-                (Page::PlayTime, _) => Some(("Counted from the games started in Hearth; Steam's own total is used for the overall list".to_string(), theme::TEXT_MUTED)),
+                (Page::PlayTime, _) => Some(("Counted from the games started in Hearth; Steam's own total is used for the overall list".to_string(), theme::text_muted())),
                 (Page::Downloads, _) => Some(match downloads::hold() {
                     Some(h) => (downloads::held_note(h, &self.settings.dl), theme::WARN),
-                    None => ("Hearth's installs; Steam's own downloads are shown only".to_string(), theme::TEXT_MUTED),
+                    None => ("Hearth's installs; Steam's own downloads are shown only".to_string(), theme::text_muted()),
                 }),
-                (Page::Audio | Page::Video | Page::Interface, _) => Some(("Settings".to_string(), theme::TEXT_MUTED)),
-                (Page::GuideSetup, _) => Some((if self.settings.guide_local { "Shares the GPU with the game; may err on facts" } else { "Your own API key, billed by the provider" }.to_string(), theme::TEXT_MUTED)),
+                (Page::Audio | Page::Video | Page::Interface, _) => Some(("Settings".to_string(), theme::text_muted())),
+                (Page::GuideSetup, _) => Some((if self.settings.guide_local { "Shares the GPU with the game; may err on facts" } else { "Your own API key, billed by the provider" }.to_string(), theme::text_muted())),
                 (Page::Quick | Page::Wifi | Page::Bluetooth | Page::BtPair, _) => self.qs.busy.clone().map(|b| (b, theme::WARN)),
                 (Page::Network | Page::NetAdapter | Page::NetIp | Page::NetSaved | Page::NetSavedOne, _) if self.qs.busy.is_some() => self.qs.busy.clone().map(|b| (b, theme::WARN)),
-                (Page::NetAdapter, _) => netui::adapter(&self.qs, self.netui.adapter).map(|a| (format!("{} \u{00B7} {}", netui::kind(a), a.name), theme::TEXT_MUTED)),
+                (Page::NetAdapter, _) => netui::adapter(&self.qs, self.netui.adapter).map(|a| (format!("{} \u{00B7} {}", netui::kind(a), a.name), theme::text_muted())),
                 (Page::NetIp, _) if !self.qs.helper && !self.dry_run => Some(("Changing these needs the installed version".to_string(), theme::WARN)),
-                (Page::NetIp, _) => self.netui.draft.as_ref().map(|d| (format!("{} \u{00B7} nothing changes until Apply", d.name), theme::TEXT_MUTED)),
-                (Page::NetSavedOne, _) => Some((self.netui.saved.clone(), theme::TEXT_MUTED)),
-                (Page::OpenOne, _) => self.settings.open_now.get(self.settings.open_pick).map(|o| (o.label.clone(), theme::TEXT_MUTED)),
-                (Page::TileOptions | Page::TileMove, _) => self.sections.selected_app().map(|a| (a.name.clone(), theme::TEXT_MUTED)),
+                (Page::NetIp, _) => self.netui.draft.as_ref().map(|d| (format!("{} \u{00B7} nothing changes until Apply", d.name), theme::text_muted())),
+                (Page::NetSavedOne, _) => Some((self.netui.saved.clone(), theme::text_muted())),
+                (Page::OpenOne, _) => self.settings.open_now.get(self.settings.open_pick).map(|o| (o.label.clone(), theme::text_muted())),
+                (Page::TileOptions | Page::TileMove, _) => self.sections.selected_app().map(|a| (a.name.clone(), theme::text_muted())),
                 _ => None,
             };
             if let (true, Some((text, color))) = (titled, sub) {
@@ -219,7 +220,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
             let arrow = |y: f32, dir: f32| {
                 let c = Pos2::new(panel.center().x, y);
                 let (dx, dy) = (10.0 * s, 5.0 * s * dir);
-                let stroke = Stroke::new(2.5 * s, theme::TEXT_MUTED);
+                let stroke = Stroke::new(2.5 * s, theme::text_muted());
                 p.line_segment([c + Vec2::new(-dx, -dy), c + Vec2::new(0.0, dy)], stroke);
                 p.line_segment([c + Vec2::new(0.0, dy), c + Vec2::new(dx, -dy)], stroke);
             };
@@ -232,7 +233,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
             if sel >= first && sel < last && list[sel].action != Action::Caption {
                 let target = rows_top + list[first..sel].iter().map(row_h).sum::<f32>();
                 let key = Id::unique(("menu-sel", format!("{:?}", m.page), panel.left().round() as i32));
-                let at = ui.ctx().animate_value_with_time(key, target, 0.1);
+                let at = ui.ctx().animate_value_m(key, target, 0.1);
                 let r = Rect::from_min_size(Pos2::new(panel.left() + 24.0 * s, at + 4.0 * s), Vec2::new(panel.width() - 48.0 * s, row_h(&list[sel]) - 8.0 * s));
                 theme::selection(p, r, 12.0 * s, s);
             }
@@ -268,7 +269,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                             p.rect_filled(seg, seg.height() / 2.0, theme::accent());
                         }
                         let name = files::fit(p, name, &font, seg.width() - 16.0 * s);
-                        let col = if on { Color32::from_rgb(20, 20, 24) } else if selected { theme::TEXT } else { theme::TEXT_SOFT };
+                        let col = if on { Color32::from_rgb(20, 20, 24) } else if selected { theme::TEXT } else { theme::text_soft() };
                         p.text(seg.center(), Align2::CENTER_CENTER, name, font.clone(), col);
                         if !self.ghost && mouse_clicked(ui, seg, Id::unique(("perf-tab", j))) && !on {
                             self.perf_tab = *t;
@@ -291,9 +292,9 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                     let what = if matches!(item.action, Action::BtDevice(_)) { format!("remove {label}") } else if item.action == Action::Quit { "quit Hearth".into() } else { label.to_lowercase() };
                     (format!("Press A again to {what}"), theme::WARN)
                 } else if idle {
-                    (label.to_string(), theme::TEXT_OFF)
+                    (label.to_string(), theme::text_off())
                 } else {
-                    (label.to_string(), if selected { theme::TEXT } else { theme::TEXT_SOFT })
+                    (label.to_string(), if selected { theme::TEXT } else { theme::text_soft() })
                 };
                 let name = p.text(Pos2::new(r.left() + 28.0 * s, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(29.0 * s), color);
                 if item.action.shows_value() {
@@ -301,7 +302,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                     if value.chars().count() > 22 {
                         value = value.chars().take(21).collect::<String>() + "\u{2026}";
                     }
-                    let vcolor = if idle { theme::TEXT_OFF } else if selected { theme::TEXT } else { theme::TEXT_MUTED };
+                    let vcolor = if idle { theme::text_off() } else if selected { theme::TEXT } else { theme::text_muted() };
                     // A reading's colour shows in its colour.
                     let vcolor = match item.action {
                         Action::OvColor(i) => {
@@ -493,6 +494,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                 power::perform(&power::Real, power::Act::Hibernate, self.dry_run);
             }
             Action::RpSunshine | Action::RpMoonlight => self.remote_play_action(a),
+            Action::CapSave | Action::CapToggle | Action::CapFolder | Action::CapClip(_) | Action::GameLayout => self.capture_action(a),
             Action::Restart => system::restart(),
             Action::ShutDown => system::shut_down(),
             // Menu-only actions are handled in nav().
@@ -536,6 +538,7 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                 self.refresh_list_pages();
             }
             Page::RemotePlay => self.settings.rp = remoteplay::detect(&remoteplay::Real),
+            Page::Captures => self.load_clips(),
             Page::Cpu => {
                 self.cpu_pending.clear();
                 let c = self.ctx.clone();

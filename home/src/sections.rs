@@ -5,6 +5,7 @@
 //! Favourites, and its Options move it to another category).
 
 use std::collections::{HashMap, HashSet};
+use crate::theme::Motion;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -483,18 +484,18 @@ impl Sections {
         let bottom = screen.bottom() - 120.0 * s;
         if self.section == Section::Store && self.store.is_empty() {
             let msg = if self.list_rx.is_some() { "Finding your stores\u{2026}" } else { "No game launchers with a store are installed" };
-            p.text(screen.center(), Align2::CENTER_CENTER, msg, FontId::proportional(28.0 * s), theme::TEXT_SOFT);
+            p.text(screen.center(), Align2::CENTER_CENTER, msg, FontId::proportional(28.0 * s), theme::text_soft());
             return Out::None;
         }
         if !media && self.loading() {
-            p.text(screen.center(), Align2::CENTER_CENTER, "Finding your apps\u{2026}", FontId::proportional(28.0 * s), theme::TEXT_SOFT);
+            p.text(screen.center(), Align2::CENTER_CENTER, "Finding your apps\u{2026}", FontId::proportional(28.0 * s), theme::text_soft());
             ctx.request_repaint_after(Duration::from_millis(200));
             return Out::None;
         }
         let tiles: Vec<Tile> = if media { self.wide_tiles().clone() } else { self.shown.iter().cloned().map(Tile::App).collect() };
         if tiles.is_empty() {
             p.text(screen.center(), Align2::CENTER_CENTER, "Nothing here yet", FontId::new(36.0 * s, FontFamily::Name(crate::BOLD.into())), Color32::WHITE);
-            p.text(screen.center() + Vec2::new(0.0, 50.0 * s), Align2::CENTER_CENTER, "Press X on an app to pin it to Favourites", FontId::proportional(24.0 * s), theme::TEXT_SOFT);
+            p.text(screen.center() + Vec2::new(0.0, 50.0 * s), Align2::CENTER_CENTER, "Press X on an app to pin it to Favourites", FontId::proportional(24.0 * s), theme::text_soft());
             return Out::None;
         }
         // Media: wide tiles; Apps: icon tiles like the cover grid's width.
@@ -508,7 +509,7 @@ impl Sections {
         let x0 = screen.center().x - grid_w / 2.0;
         let row_h = th + gap;
         let first_row = (sel / cols).saturating_sub(1);
-        let scroll = ctx.animate_value_with_time(Id::unique(("section-scroll", self.section as u8)), first_row as f32 * row_h, 0.18);
+        let scroll = ctx.animate_value_m(Id::unique(("section-scroll", self.section as u8)), first_row as f32 * row_h, 0.18);
         let gp = p.with_clip_rect(Rect::from_min_max(Pos2::new(screen.left(), top - 20.0 * s), Pos2::new(screen.right(), bottom)));
         let mut out = Out::None;
         let order: Vec<usize> = (0..tiles.len()).filter(|&i| i != sel).chain((sel < tiles.len()).then_some(sel)).collect();
@@ -520,7 +521,7 @@ impl Sections {
                 continue;
             }
             let focused = active && i == sel;
-            let grow = theme::ease_out(ctx.animate_bool_with_time(Id::unique(("tile-grow", self.section as u8, t.name().to_string())), focused, 0.16));
+            let grow = theme::ease_out(ctx.animate_bool_m(Id::unique(("tile-grow", self.section as u8, t.name().to_string())), focused, 0.16));
             let base = Rect::from_min_size(Pos2::new(x0 + col as f32 * (tw + gap), y), Vec2::new(tw, th));
             let r = base.expand2(Vec2::new(tw, th) * 0.035 * grow).translate(Vec2::new(0.0, -4.0 * s * grow));
             let round = 12.0 * s;
@@ -589,7 +590,7 @@ impl Sections {
                     None => {
                         let letter = a.name.chars().next().unwrap_or('?').to_uppercase().to_string();
                         p.rect_filled(ic.shrink(6.0 * s), theme::radius(12.0 * s), Color32::from_white_alpha(20));
-                        p.text(ic.center(), Align2::CENTER_CENTER, letter, FontId::proportional(34.0 * s), theme::TEXT_SOFT);
+                        p.text(ic.center(), Align2::CENTER_CENTER, letter, FontId::proportional(34.0 * s), theme::text_soft());
                     }
                 }
                 let font = if media { name_font(size) } else { FontId::proportional(size * s) };

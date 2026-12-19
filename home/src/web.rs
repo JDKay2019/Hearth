@@ -18,7 +18,7 @@ impl App {
         if !resp.has_focus() && !resp.lost_focus() {
             resp.request_focus();
         }
-        p.text(Pos2::new(panel.left() + 40.0 * s, panel.bottom() - 40.0 * s), Align2::LEFT_CENTER, "RB Connect     B Cancel", FontId::proportional(22.0 * s), theme::TEXT_MUTED);
+        p.text(Pos2::new(panel.left() + 40.0 * s, panel.bottom() - 40.0 * s), Align2::LEFT_CENTER, "RB Connect     B Cancel", FontId::proportional(22.0 * s), theme::text_muted());
         let mut done: Option<bool> = None;
         if resp.lost_focus() {
             done = Some(ctx.input(|i| i.key_pressed(egui::Key::Enter)));
@@ -330,7 +330,7 @@ impl App {
         } else {
             "LB Back   RB Forward   Menu Address   Y Keyboard   View Close"
         };
-        p.text(Pos2::new(bar.right() - 28.0 * s, bar.center().y), Align2::RIGHT_CENTER, hint, FontId::proportional(20.0 * s), theme::TEXT_MUTED);
+        p.text(Pos2::new(bar.right() - 28.0 * s, bar.center().y), Align2::RIGHT_CENTER, hint, FontId::proportional(20.0 * s), theme::text_muted());
         let left = bar.left() + 28.0 * s;
         let field = Rect::from_min_max(Pos2::new(left, bar.top() + 10.0 * s), Pos2::new(bar.center().x + 120.0 * s, bar.bottom() - 10.0 * s));
         let mut go: Option<String> = None;
@@ -355,7 +355,7 @@ impl App {
             let title = if remote::VIEWER.load(Ordering::Relaxed) { self.web_file.clone().unwrap_or(title) } else { title };
             let title = if title.is_empty() { "Loading\u{2026}".to_string() } else { title };
             p.text(Pos2::new(left, bar.center().y - 10.0 * s), Align2::LEFT_CENTER, title, FontId::proportional(22.0 * s), Color32::WHITE);
-            p.text(Pos2::new(left, bar.center().y + 14.0 * s), Align2::LEFT_CENTER, w.url(), FontId::proportional(16.0 * s), theme::TEXT_MUTED);
+            p.text(Pos2::new(left, bar.center().y + 14.0 * s), Align2::LEFT_CENTER, w.url(), FontId::proportional(16.0 * s), theme::text_muted());
         }
         if let Some(t) = &go {
             w.go(t);

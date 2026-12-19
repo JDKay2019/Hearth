@@ -1,6 +1,7 @@
 //! The game list: refresh, filters and tabs, search, favourites, hide and uninstall, the game card, download and last-played text.
 
 use super::*;
+use crate::theme::Motion;
 
 /// A GOG game Hearth is downloading (or paused, or failed).
 pub(crate) fn gog_progress(g: &Game) -> Option<gog::Progress> {
@@ -322,6 +323,9 @@ impl App {
         if let (false, library::Launch::Steam(_)) = (g.installed, &g.launch) {
             v.push(it("Install with SteamCMD", Action::GameSteamCmd));
         }
+        if let library::Launch::Steam(_) = &g.launch {
+            v.push(it("Controller layout", Action::GameLayout));
+        }
         v.push(it("Collections  \u{203A}", Action::Open(Page::GameCollections)));
         let shots = App::shot_count(&g);
         if shots > 0 {
@@ -547,7 +551,7 @@ impl App {
         let fav = self.favs.contains(&g.appid);
         let running = self.running.load(Ordering::Relaxed) == g.appid;
         let bg = theme::SURFACE;
-        let open = theme::ease_out(self.ctx.animate_bool_with_time(Id::unique("card-open"), !self.ghost, 0.18));
+        let open = theme::ease_out(self.ctx.animate_bool_m(Id::unique("card-open"), !self.ghost, 0.18));
         let mut p = p.clone();
         p.set_opacity(open);
         let p = &p;
@@ -563,7 +567,7 @@ impl App {
         if let Some(t) = self.art.get(g.appid, Kind::Hero, g.hero.as_ref()) {
             image_cover(&cp, &t, banner, Color32::WHITE);
         } else if let Some(t) = self.art.get(g.appid, Kind::Header, g.header.as_ref()) {
-            image_cover(&cp, &t, banner, theme::TEXT_MUTED);
+            image_cover(&cp, &t, banner, theme::text_muted());
         }
         let clear = Color32::from_rgba_premultiplied(0, 0, 0, 0);
         vgradient(&cp, Rect::from_min_max(Pos2::new(banner.left(), banner.center().y - 40.0 * s), banner.max), clear, bg);
@@ -635,7 +639,7 @@ impl App {
         }
         let mut x = play.right() + 56.0 * s;
         for (k, v) in &stats {
-            cp.text(Pos2::new(x, play.top() + 12.0 * s), Align2::LEFT_TOP, *k, FontId::proportional(16.0 * s), theme::TEXT_MUTED);
+            cp.text(Pos2::new(x, play.top() + 12.0 * s), Align2::LEFT_TOP, *k, FontId::proportional(16.0 * s), theme::text_muted());
             let vr = cp.text(Pos2::new(x, play.bottom() - 6.0 * s), Align2::LEFT_BOTTOM, v, FontId::proportional(28.0 * s), Color32::WHITE);
             let mut right = vr.right();
             if *k == "ACHIEVEMENTS" {
@@ -652,7 +656,7 @@ impl App {
         let area = Rect::from_min_max(Pos2::new(r.left() + 44.0 * s, play.bottom() + 34.0 * s), Pos2::new(r.right() - 44.0 * s, r.bottom() - 24.0 * s));
         let launcher = launchers::Launcher::of(g.source);
         let heading = if total > 0 { format!("ACHIEVEMENTS  \u{b7}  {got} OF {total}") } else { "ACHIEVEMENTS".to_string() };
-        cp.text(area.min, Align2::LEFT_TOP, heading, FontId::proportional(16.0 * s), theme::TEXT_MUTED);
+        cp.text(area.min, Align2::LEFT_TOP, heading, FontId::proportional(16.0 * s), theme::text_muted());
         let list = Rect::from_min_max(area.min + Vec2::new(0.0, 34.0 * s), area.max);
         let note = match &info {
             None => Some("Loading achievements\u{2026}".to_string()),
@@ -665,7 +669,7 @@ impl App {
             _ => None,
         };
         if let Some(n) = note {
-            cp.text(list.min + Vec2::new(0.0, 10.0 * s), Align2::LEFT_TOP, n, FontId::proportional(24.0 * s), theme::TEXT_SOFT);
+            cp.text(list.min + Vec2::new(0.0, 10.0 * s), Align2::LEFT_TOP, n, FontId::proportional(24.0 * s), theme::text_soft());
             return;
         }
         let Some(info) = info else { return };
@@ -675,7 +679,7 @@ impl App {
         let sel_row = sel.saturating_sub(1) / 2;
         let visible = ((list.height() + gap) / (ih + gap)).floor().max(1.0) as usize;
         let first = if sel == 0 { 0 } else { sel_row.saturating_sub(visible.saturating_sub(1)) };
-        let scroll = self.ctx.animate_value_with_time(Id::unique(("card-scroll", g.appid)), first as f32 * (ih + gap), 0.15);
+        let scroll = self.ctx.animate_value_m(Id::unique(("card-scroll", g.appid)), first as f32 * (ih + gap), 0.15);
         let lp = p.with_clip_rect(list.intersect(r));
         for (i, a) in info.achs.iter().enumerate() {
             let (row, col) = (i / 2, i % 2);

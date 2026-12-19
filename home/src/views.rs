@@ -418,7 +418,7 @@ impl App {
         if !resp.has_focus() && !resp.lost_focus() {
             resp.request_focus();
         }
-        p.text(Pos2::new(panel.left() + 40.0 * s, panel.bottom() - 40.0 * s), Align2::LEFT_CENTER, "RB Done     B Cancel", FontId::proportional(22.0 * s), theme::TEXT_MUTED);
+        p.text(Pos2::new(panel.left() + 40.0 * s, panel.bottom() - 40.0 * s), Align2::LEFT_CENTER, "RB Done     B Cancel", FontId::proportional(22.0 * s), theme::text_muted());
         let mut done: Option<bool> = None;
         if resp.lost_focus() {
             done = Some(ctx.input(|i| i.key_pressed(egui::Key::Enter)));

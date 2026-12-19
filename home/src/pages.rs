@@ -55,6 +55,7 @@ pub(crate) enum Page {
     Notifications,
     /// Menu › Remote play: the Sunshine host and the Moonlight client.
     RemotePlay,
+    Captures,
     /// Find games › Lists: the smart lists and your collections; deleting a collection.
     Lists,
     ListDelete,
@@ -140,6 +141,15 @@ pub(crate) enum Action {
     /// Power page: sleep when idle, sleep in N minutes. Remote play page: Sunshine host, Moonlight.
     IdleSleep,
     SleepIn,
+    HighContrast,
+    ReduceMotion,
+    /// Captures page: save the last moments / start-stop recording / open the folder / a clip.
+    CapSave,
+    CapToggle,
+    CapFolder,
+    CapClip(u8),
+    /// A Steam game's controller layout (Steam's own configurator).
+    GameLayout,
     RpSunshine,
     RpMoonlight,
     Restart,
@@ -325,6 +335,8 @@ impl Action {
                 | Action::GuideSpoilers
                 | Action::DlPausePlay
                 | Action::AchPopup
+                | Action::HighContrast
+                | Action::ReduceMotion
                 | Action::DlWindow
                 | Action::DlLimit
                 | Action::IdleSleep
@@ -387,7 +399,7 @@ impl Action {
 
     /// Rows that show a value on the right (adjustable ones, and status rows).
     pub(crate) fn shows_value(self) -> bool {
-        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::NotifItem(_) | Action::ListOpen(_) | Action::ColToggle(_) | Action::StatRow(_) | Action::Hibernate | Action::RpSunshine | Action::RpMoonlight | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
+        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::NotifItem(_) | Action::ListOpen(_) | Action::ColToggle(_) | Action::StatRow(_) | Action::Hibernate | Action::RpSunshine | Action::RpMoonlight | Action::CapClip(_) | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
     }
 }
 
@@ -465,6 +477,7 @@ pub(crate) const MAIN_ITEMS: &[Item] = &[
     it("Performance  \u{203A}", Action::Open(Page::Performance)),
     it("Settings  \u{203A}", Action::Open(Page::Settings)),
     it("Remote play  \u{203A}", Action::Open(Page::RemotePlay)),
+    it("Captures  \u{203A}", Action::Open(Page::Captures)),
     it("Power  \u{203A}", Action::Open(Page::Power)),
     it("Close menu", Action::Close),
 ];
@@ -550,7 +563,7 @@ pub(crate) const HDRCAL_ITEMS: &[Item] = &[
     it("Back", Action::Back),
 ];
 
-pub(crate) const INTERFACE_ITEMS: &[Item] = &[it("UI scale", Action::UiScale), it("Web browser", Action::DefaultBrowser), it("Desktop switching", Action::VirtualDesktop), it("Accent colour", Action::Accent), it("Button prompts", Action::Prompts), it("Navigation sounds", Action::Sounds), it("Achievement popups", Action::AchPopup), it("Launch animation", Action::LaunchAnim), it("Splash screen", Action::SplashStyle), it("Live picture of the game", Action::LivePicture), it("Back", Action::Back)];
+pub(crate) const INTERFACE_ITEMS: &[Item] = &[it("UI scale", Action::UiScale), it("Web browser", Action::DefaultBrowser), it("Desktop switching", Action::VirtualDesktop), it("Accent colour", Action::Accent), it("Button prompts", Action::Prompts), it("Navigation sounds", Action::Sounds), it("Achievement popups", Action::AchPopup), it("High contrast", Action::HighContrast), it("Reduce motion", Action::ReduceMotion), it("Launch animation", Action::LaunchAnim), it("Splash screen", Action::SplashStyle), it("Live picture of the game", Action::LivePicture), it("Back", Action::Back)];
 
 pub(crate) const GOG_ACCOUNT_ITEMS: &[Item] = &[
     Item { label: std::borrow::Cow::Borrowed("Sign out of GOG"), action: Action::GogSignOut, confirm: true },
@@ -769,6 +782,17 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
         Page::RemotePlay => {
             let mut v = vec![it(remoteplay::sunshine_label(&vs.rp), Action::RpSunshine), it("Moonlight", Action::RpMoonlight)];
             v.push(it("Steam Remote Play is set in Steam Settings", Action::Note));
+            v.push(it("Back", Action::Back));
+            v
+        }
+        Page::Captures => {
+            let mut v = vec![it("Save the last moments", Action::CapSave), it("Start or stop recording", Action::CapToggle), it("Open the captures folder", Action::CapFolder)];
+            v.push(sec("Clips"));
+            if vs.clips.is_empty() {
+                v.push(it("No clips yet", Action::Note));
+            }
+            v.extend(vs.clips.iter().enumerate().map(|(i, c)| row(capture_label(c), Action::CapClip(i as u8))));
+            v.push(it("Uses the Xbox Game Bar (Win+G)", Action::Note));
             v.push(it("Back", Action::Back));
             v
         }
@@ -1039,7 +1063,7 @@ pub(crate) fn items(page: Page)
         Page::Wifi | Page::Bluetooth | Page::BtPair | Page::Network | Page::NetAdapter | Page::NetIp | Page::NetSaved | Page::NetSavedOne | Page::TileMove => &[],
         Page::TileOptions => TILE_ITEMS,
         Page::Friends | Page::Friend => &[],
-        Page::Downloads | Page::Notifications | Page::Lists | Page::ListDelete | Page::GameCollections | Page::PlayTime | Page::RemotePlay | Page::Power | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
+        Page::Downloads | Page::Notifications | Page::Lists | Page::ListDelete | Page::GameCollections | Page::PlayTime | Page::RemotePlay | Page::Captures | Page::Power | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
         Page::GogAccount => GOG_ACCOUNT_ITEMS,
         Page::SteamAccount => STEAM_ACCOUNT_ITEMS,
         Page::Main => MAIN_ITEMS,
@@ -1107,6 +1131,7 @@ pub(crate) fn title(page: Page) -> &'static str {
         Page::GameCollections => "Collections",
         Page::PlayTime => "Play time",
         Page::RemotePlay => "Remote play",
+        Page::Captures => "Captures",
         Page::GogDownload => "Install",
         Page::GameOptions => "Options",
         Page::Hidden => "Hidden games",
@@ -1142,6 +1167,7 @@ pub(crate) fn parent(page: Page) -> Option<Page> {
         Page::ListDelete => Some(Page::Lists),
         Page::GameCollections => Some(Page::GameOptions),
         Page::RemotePlay => Some(Page::Main),
+        Page::Captures => Some(Page::Main),
         Page::GogDownload => None,
         Page::GameOptions => None,
         Page::Library => None,
@@ -1152,4 +1178,10 @@ pub(crate) fn parent(page: Page) -> Option<Page> {
         Page::Audio | Page::Video | Page::Interface | Page::Launchers | Page::GuideSetup => Some(Page::Settings),
         Page::HdrCal => Some(Page::Video),
     }
+}
+
+/// One row of the Captures page: the game and the size.
+fn capture_label(c: &capture::Clip) -> String {
+    let t: String = if c.title.chars().count() > 22 { c.title.chars().take(21).collect::<String>() + "\u{2026}" } else { c.title.clone() };
+    format!("{t}  ({})", capture::size_text(c.bytes))
 }

@@ -1,6 +1,7 @@
 //! The per-frame update (eframe::App::ui): input, timers, windows, and drawing the home screen.
 
 use super::*;
+use crate::theme::Motion;
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -343,7 +344,7 @@ impl eframe::App for App {
                     if let Some(t) = self.art.get(g.appid, Kind::Hero, g.hero.as_ref()) {
                         image_cover(&p, &t, screen, Color32::WHITE);
                     } else if let Some(t) = self.art.get(g.appid, Kind::Header, g.header.as_ref()) {
-                        image_cover(&p, &t, screen, theme::TEXT_OFF);
+                        image_cover(&p, &t, screen, theme::text_off());
                     }
                 }
                 let black = |a: u8| Color32::from_rgba_premultiplied(0, 0, 0, a);
@@ -388,7 +389,7 @@ impl eframe::App for App {
                         p.galley(r.min + pad, g, theme::on_accent());
                     } else {
                         p.rect_filled(r, round, Color32::from_rgba_premultiplied(0, 0, 0, 90));
-                        p.galley(r.min + pad, g, theme::TEXT_SOFT);
+                        p.galley(r.min + pad, g, theme::text_soft());
                     }
                     if self.m.click(r) {
                         let d = si as i32 - cur_sec;
@@ -405,7 +406,7 @@ impl eframe::App for App {
                 }
                 if running != 0 {
                     let name = self.all_games.iter().find(|g| g.appid == running).map(|g| g.name.clone()).unwrap_or_else(|| "a game".into());
-                    p.text(Pos2::new(screen.left() + 82.0 * s, by + 40.0 * s), Align2::LEFT_CENTER, format!("Playing {name}"), FontId::proportional(20.0 * s), theme::TEXT_SOFT);
+                    p.text(Pos2::new(screen.left() + 82.0 * s, by + 40.0 * s), Align2::LEFT_CENTER, format!("Playing {name}"), FontId::proportional(20.0 * s), theme::text_soft());
                 }
                 let in_games = self.sections.section == sections::Section::Games;
 
@@ -457,11 +458,11 @@ impl eframe::App for App {
                     }
                     let mut tx = lt.right() + 18.0 * s;
                     for (ti, (name, on)) in tabs.iter().enumerate().filter(|(ti, _)| (ta..=tb).contains(ti)) {
-                        let (font, ink) = if *on { (font_on.clone(), Color32::WHITE) } else { (font_off.clone(), theme::TEXT_MUTED) };
+                        let (font, ink) = if *on { (font_on.clone(), Color32::WHITE) } else { (font_off.clone(), theme::text_muted()) };
                         let r = p.text(Pos2::new(tx, by), Align2::LEFT_CENTER, name, font, ink);
                         if *on {
-                            let u = ctx.animate_value_with_time(Id::unique("tab-underline"), r.left(), 0.16);
-                            let w = ctx.animate_value_with_time(Id::unique("tab-underline-w"), r.width(), 0.16);
+                            let u = ctx.animate_value_m(Id::unique("tab-underline"), r.left(), 0.16);
+                            let w = ctx.animate_value_m(Id::unique("tab-underline-w"), r.width(), 0.16);
                             p.rect_filled(Rect::from_min_size(Pos2::new(u, r.bottom() + 4.0 * s), Vec2::new(w, 3.0 * s)), CornerRadius::same(2), theme::accent());
                         }
                         if self.m.click(r.expand(6.0 * s)) {
@@ -497,7 +498,7 @@ impl eframe::App for App {
                             sections::Tile::Folder { .. } => "Opens in Files".to_string(),
                         };
                         let n = p.text(Pos2::new(screen.left() + theme::MARGIN * s, y), Align2::LEFT_CENTER, t.name(), FontId::new(30.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
-                        p.text(Pos2::new(n.right() + 22.0 * s, y), Align2::LEFT_CENTER, line, FontId::proportional(24.0 * s), theme::TEXT_SOFT);
+                        p.text(Pos2::new(n.right() + 22.0 * s, y), Align2::LEFT_CENTER, line, FontId::proportional(24.0 * s), theme::text_soft());
                     }
                 } else {
                 if self.games.is_empty() && self.loaded && !self.find.searching() {
@@ -509,7 +510,7 @@ impl eframe::App for App {
                         None => ("No installed games found".to_string(), "Install games in your launchers, then choose Refresh library".to_string()),
                     } };
                     p.text(screen.center(), Align2::CENTER_CENTER, title, FontId::new(40.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
-                    p.text(screen.center() + Vec2::new(0.0, 56.0 * s), Align2::CENTER_CENTER, line, FontId::proportional(26.0 * s), theme::TEXT_SOFT);
+                    p.text(screen.center() + Vec2::new(0.0, 56.0 * s), Align2::CENTER_CENTER, line, FontId::proportional(26.0 * s), theme::text_soft());
                 }
 
                 // The selected game, large, top left: its logo (or name) and a line about it.
@@ -542,7 +543,7 @@ impl eframe::App for App {
                 let tab = self.cur_tab();
                 let tabs = self.tabs();
                 let ti = tabs.iter().position(|t| *t == tab).unwrap_or(0);
-                let row_in = theme::ease_out(ctx.animate_bool_with_time(Id::unique(("row-in", ti)), true, 0.22));
+                let row_in = theme::ease_out(ctx.animate_bool_m(Id::unique(("row-in", ti)), true, 0.22));
                 if row_in < 1.0 {
                     ctx.request_repaint();
                 }
@@ -562,10 +563,10 @@ impl eframe::App for App {
                 let title = if self.find.searching() { format!("Results for \u{201C}{}\u{201D}", self.find.search.trim()) } else { self.tab_name(tab) };
                 let tr = rp.text(Pos2::new(screen.left() + margin, row_top), Align2::LEFT_CENTER, &title, FontId::new(34.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
                 if self.games.len() > 1 {
-                    rp.text(Pos2::new(tr.right() + 18.0 * s, row_top + 2.0 * s), Align2::LEFT_CENTER, format!("{} of {}", self.sel + 1, self.games.len()), FontId::proportional(22.0 * s), theme::TEXT_MUTED);
+                    rp.text(Pos2::new(tr.right() + 18.0 * s, row_top + 2.0 * s), Align2::LEFT_CENTER, format!("{} of {}", self.sel + 1, self.games.len()), FontId::proportional(22.0 * s), theme::text_muted());
                 }
                 if self.games.is_empty() && self.find.searching() {
-                    rp.text(Pos2::new(screen.left() + margin, row_top + 70.0 * s), Align2::LEFT_CENTER, "No games match this search.", FontId::proportional(26.0 * s), theme::TEXT_SOFT);
+                    rp.text(Pos2::new(screen.left() + margin, row_top + 70.0 * s), Align2::LEFT_CENTER, "No games match this search.", FontId::proportional(26.0 * s), theme::text_soft());
                 }
                 let gap = 26.0 * s;
                 let tw = 236.0 * s;
@@ -576,7 +577,7 @@ impl eframe::App for App {
                 self.cols = fits;
                 // Slide the row so the selection stays on screen, one cover in from the left.
                 let first = self.sel.saturating_sub(1).min(self.games.len().saturating_sub(fits.saturating_sub(1)));
-                let slide = ctx.animate_value_with_time(Id::unique(("row-slide", ti)), first as f32 * (tw + gap), 0.18);
+                let slide = ctx.animate_value_m(Id::unique(("row-slide", ti)), first as f32 * (tw + gap), 0.18);
                 let bottom = y + th * 1.12 + 20.0 * s;
                 let gp = rp.with_clip_rect(Rect::from_min_max(Pos2::new(screen.left(), y - 60.0 * s), Pos2::new(screen.right(), bottom)));
                 let multi_source = { let mut inst = self.all_games.iter().filter(|g| g.installed); let first = inst.next().map(|g| g.source); inst.any(|g| Some(g.source) != first) };
@@ -593,10 +594,10 @@ impl eframe::App for App {
                     }
                     let selected = i == self.sel && self.menu.is_none() && self.top.is_none() && self.card.is_none();
                     // The selected cover grows (from its bottom edge, so it rises) and lifts.
-                    let grow = theme::ease_out(ctx.animate_bool_with_time(Id::unique(("grow", g.appid)), selected, 0.16));
+                    let grow = theme::ease_out(ctx.animate_bool_m(Id::unique(("grow", g.appid)), selected, 0.16));
                     let extra = 0.12 * grow;
                     // Covers after the selected one move right to make room.
-                    let push = if i > self.sel { tw * 0.12 * theme::ease_out(ctx.animate_bool_with_time(Id::unique(("grow", games[self.sel].appid)), self.menu.is_none() && self.top.is_none() && self.card.is_none(), 0.16)) } else { 0.0 };
+                    let push = if i > self.sel { tw * 0.12 * theme::ease_out(ctx.animate_bool_m(Id::unique(("grow", games[self.sel].appid)), self.menu.is_none() && self.top.is_none() && self.card.is_none(), 0.16)) } else { 0.0 };
                     let size = Vec2::new(tw, th) * (1.0 + extra);
                     let r = Rect::from_min_size(Pos2::new(x + push, y + th * 1.12 - size.y), size);
                     if i == self.sel {
@@ -691,9 +692,9 @@ impl eframe::App for App {
                 // The next row's name below, and a chevron: Down goes there.
                 if let (Some(next), None) = (tabs.get(ti + 1), &self.card) {
                     let ny = bottom + 34.0 * s;
-                    let nr = p.text(Pos2::new(screen.left() + margin, ny), Align2::LEFT_CENTER, self.tab_name(*next), FontId::new(26.0 * s, FontFamily::Name(BOLD.into())), theme::TEXT_MUTED);
+                    let nr = p.text(Pos2::new(screen.left() + margin, ny), Align2::LEFT_CENTER, self.tab_name(*next), FontId::new(26.0 * s, FontFamily::Name(BOLD.into())), theme::text_muted());
                     let c = Pos2::new(nr.right() + 22.0 * s, ny + 1.0 * s);
-                    let st = Stroke::new(2.5 * s, theme::TEXT_MUTED);
+                    let st = Stroke::new(2.5 * s, theme::text_muted());
                     p.line_segment([c + Vec2::new(-8.0 * s, -4.0 * s), c + Vec2::new(0.0, 4.0 * s)], st);
                     p.line_segment([c + Vec2::new(8.0 * s, -4.0 * s), c + Vec2::new(0.0, 4.0 * s)], st);
                     if self.m.click(nr.expand(8.0 * s)) {
@@ -704,7 +705,7 @@ impl eframe::App for App {
                 }
 
                 // Track the card closing too, so the next one fades in from nothing.
-                let card_t = ctx.animate_bool_with_time(Id::unique("card-open"), self.card.is_some(), 0.18);
+                let card_t = ctx.animate_bool_m(Id::unique("card-open"), self.card.is_some(), 0.18);
                 if self.card.is_none() {
                     if card_t > 0.01 && self.card_last.is_some() {
                         // Closing: the card fades away; the mouse doesn't act on it.
@@ -736,30 +737,30 @@ impl eframe::App for App {
             let mut hx = screen.right() - theme::MARGIN * s;
             let on_value = self.menu.as_ref().is_some_and(|m| page_items(m.page, &self.qs, &self.netui, &self.settings).get(m.sel).is_some_and(|i| i.action.adjustable()));
             let hints: Vec<(&str, &str, Color32)> = if on_value {
-                vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2194}", "Change", theme::TEXT_SOFT)]
+                vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2194}", "Change", theme::text_soft())]
             } else if self.viewer.as_ref().is_some_and(|v| !v.showing_info()) {
                 vec![]
             } else if self.viewer.is_some() {
-                vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Open in app", theme::TEXT_SOFT), ("A", "Hide details", theme::TEXT_SOFT), ("\u{2194}", "Next", theme::TEXT_SOFT)]
+                vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Open in app", theme::text_soft()), ("A", "Hide details", theme::text_soft()), ("\u{2194}", "Next", theme::text_soft())]
             } else if self.view == View::Files && self.menu.is_none() {
                 let places = self.files.as_ref().is_some_and(|f| f.on_places);
-                vec![("B", if places { "Close" } else { "Back" }, Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Options", theme::TEXT_SOFT), ("A", "Open", Color32::from_rgb(92, 196, 92))]
+                vec![("B", if places { "Close" } else { "Back" }, Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Options", theme::text_soft()), ("A", "Open", Color32::from_rgb(92, 196, 92))]
             } else if self.view == View::Store && self.menu.is_none() {
                 let st = self.stores.get(&self.shop);
                 if st.is_some_and(|x| x.full_screen()) {
-                    vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2194}", "Next", theme::TEXT_SOFT)]
+                    vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2194}", "Next", theme::text_soft())]
                 } else if st.is_some_and(|x| x.on_page()) {
                     vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("X", "Search", Color32::from_rgb(64, 128, 255)), ("A", "Select", Color32::from_rgb(92, 196, 92))]
                 } else if st.is_some_and(|x| x.in_browse()) {
-                    vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Menu", theme::TEXT_SOFT), ("X", "Search", Color32::from_rgb(64, 128, 255)), ("A", "Select", Color32::from_rgb(92, 196, 92))]
+                    vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Menu", theme::text_soft()), ("X", "Search", Color32::from_rgb(64, 128, 255)), ("A", "Select", Color32::from_rgb(92, 196, 92))]
                 } else {
-                    vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Menu", theme::TEXT_SOFT), ("X", "Search", Color32::from_rgb(64, 128, 255)), ("A", "Details", Color32::from_rgb(92, 196, 92))]
+                    vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Menu", theme::text_soft()), ("X", "Search", Color32::from_rgb(64, 128, 255)), ("A", "Details", Color32::from_rgb(92, 196, 92))]
                 }
             } else if self.view == View::Apps && self.menu.is_none() {
                 if self.apps.as_ref().is_some_and(|a| a.in_open) {
-                    vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Options", theme::TEXT_SOFT), ("A", "Switch to", Color32::from_rgb(92, 196, 92))]
+                    vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Options", theme::text_soft()), ("A", "Switch to", Color32::from_rgb(92, 196, 92))]
                 } else {
-                    vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Menu", theme::TEXT_SOFT), ("A", "Open", Color32::from_rgb(92, 196, 92))]
+                    vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Menu", theme::text_soft()), ("A", "Open", Color32::from_rgb(92, 196, 92))]
                 }
             } else if self.top.is_some() && self.menu.is_none() {
                 vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("A", "Open", Color32::from_rgb(92, 196, 92))]
@@ -767,7 +768,7 @@ impl eframe::App for App {
                 vec![("B", "Back", Color32::from_rgb(232, 72, 72)), ("A", "Select", Color32::from_rgb(92, 196, 92))]
             } else if let Some(c) = &self.card {
                 let fav = if self.favs.contains(&c.appid) { "Unfavourite" } else { "Favourite" };
-                let mut v = vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Options", theme::TEXT_SOFT), ("X", fav, Color32::from_rgb(64, 128, 255))];
+                let mut v = vec![("B", "Close", Color32::from_rgb(232, 72, 72)), ("\u{2261}", "Options", theme::text_soft()), ("X", fav, Color32::from_rgb(64, 128, 255))];
                 if c.sel == 0 {
                     let g = self.card_game();
                     v.push(("A", if g.as_ref().is_some_and(|g| g.appid == self.running.load(Ordering::Relaxed)) { "Resume" } else if g.as_ref().is_some_and(|g| !g.installed) { "Install" } else { "Play" }, Color32::from_rgb(92, 196, 92)));
@@ -775,7 +776,7 @@ impl eframe::App for App {
                 v
             } else if self.sections.section != sections::Section::Games {
                 let app = self.sections.selected_app().cloned();
-                let mut v = vec![("\u{2261}", if app.is_some() { "Options" } else { "Menu" }, theme::TEXT_SOFT), ("", "Quick settings", theme::TEXT_SOFT)];
+                let mut v = vec![("\u{2261}", if app.is_some() { "Options" } else { "Menu" }, theme::text_soft()), ("", "Quick settings", theme::text_soft())];
                 if let Some(a) = &app {
                     v.push(("X", if self.sections.pinned(a) { "Unpin" } else { "Pin" }, Color32::from_rgb(64, 128, 255)));
                 }
@@ -785,11 +786,11 @@ impl eframe::App for App {
                 v
             } else {
                 let fav = if self.games.get(self.sel).is_some_and(|g| self.favs.contains(&g.appid)) { "Unfavourite" } else { "Favourite" };
-                let mut v = vec![("≡", "Menu", theme::TEXT_SOFT), ("", "Quick settings", theme::TEXT_SOFT)];
+                let mut v = vec![("≡", "Menu", theme::text_soft()), ("", "Quick settings", theme::text_soft())];
                 if self.find.searching() {
-                    v.push(("B", "Clear search", theme::TEXT_SOFT));
+                    v.push(("B", "Clear search", theme::text_soft()));
                 }
-                v.push(("Y", "Find", theme::TEXT_SOFT));
+                v.push(("Y", "Find", theme::text_soft()));
                 if !self.games.is_empty() {
                     v.extend([("X", fav, Color32::from_rgb(64, 128, 255)), ("A", "Open", Color32::from_rgb(92, 196, 92))]);
                 }
@@ -870,7 +871,7 @@ impl eframe::App for App {
                     Some(g) => g.hero.is_none() || self.art.get(g.appid, Kind::Hero, g.hero.as_ref()).is_some(),
                 };
                 let ready = (self.loaded && art_in) || since_start > Duration::from_secs(4);
-                let shown = 1.0 - ctx.animate_bool_with_time(Id::unique("splash"), ready, 0.4);
+                let shown = 1.0 - ctx.animate_bool_m(Id::unique("splash"), ready, 0.4);
                 splash::draw(&p, screen, shown, self.splash_style);
                 if ready && shown <= 0.0 {
                     self.splash_done = true;

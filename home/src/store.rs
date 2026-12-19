@@ -13,6 +13,7 @@
 //! (hardware, demos, soundtracks) and leaves out adult-only titles.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use crate::theme::Motion;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -754,7 +755,7 @@ impl Store {
         } else {
             shop.to_string()
         };
-        p.text(Pos2::new(tr.right() + 18.0 * s, screen.top() + (theme::BAR_Y + 4.0) * s), Align2::LEFT_CENTER, sub, FontId::proportional(24.0 * s), theme::TEXT_MUTED);
+        p.text(Pos2::new(tr.right() + 18.0 * s, screen.top() + (theme::BAR_Y + 4.0) * s), Align2::LEFT_CENTER, sub, FontId::proportional(24.0 * s), theme::text_muted());
 
         if self.browse.is_some() {
             self.draw_browse(ui, p, screen, s, active && self.page.is_none(), owned);
@@ -770,7 +771,7 @@ impl Store {
                 Some(_) => format!("Couldn't reach {}  \u{00B7}  A tries again", self.shop.title()),
                 None => format!("Loading {}\u{2026}", self.shop.title()),
             };
-            p.text(screen.center(), Align2::CENTER_CENTER, msg, FontId::proportional(30.0 * s), theme::TEXT_SOFT);
+            p.text(screen.center(), Align2::CENTER_CENTER, msg, FontId::proportional(30.0 * s), theme::text_soft());
             ctx.request_repaint_after(Duration::from_millis(250));
             return out;
         }
@@ -819,13 +820,13 @@ impl Store {
         if d.controller.as_deref() == Some("full") {
             facts.push("Full controller support".into());
         }
-        p.text(Pos2::new(x, y), Align2::LEFT_CENTER, facts.join("  \u{00B7}  "), FontId::proportional(22.0 * s), theme::TEXT_SOFT);
+        p.text(Pos2::new(x, y), Align2::LEFT_CENTER, facts.join("  \u{00B7}  "), FontId::proportional(22.0 * s), theme::text_soft());
         y += 34.0 * s;
-        let mut job = egui::text::LayoutJob::simple(d.about.clone(), FontId::proportional(22.0 * s), theme::TEXT_SOFT, max_w);
+        let mut job = egui::text::LayoutJob::simple(d.about.clone(), FontId::proportional(22.0 * s), theme::text_soft(), max_w);
         job.wrap.max_rows = 3;
         job.wrap.overflow_character = Some('\u{2026}');
         let g = p.layout_job(job);
-        p.galley(Pos2::new(left, y), g, theme::TEXT_SOFT);
+        p.galley(Pos2::new(left, y), g, theme::text_soft());
     }
 
     /// The shelves: the current one at a fixed height, the next one below it.
@@ -836,7 +837,7 @@ impl Store {
         let (tw, th, gap) = (330.0 * s, 189.0 * s, 22.0 * s);
         let shelf_h = th + 86.0 * s;
         let base = screen.top() + 520.0 * s;
-        let scroll = ctx.animate_value_with_time(Id::unique("store-rows"), self.row as f32 * shelf_h, 0.18);
+        let scroll = ctx.animate_value_m(Id::unique("store-rows"), self.row as f32 * shelf_h, 0.18);
         let clip = Rect::from_min_max(Pos2::new(screen.left(), base - 20.0 * s), Pos2::new(screen.right(), screen.bottom() - 100.0 * s));
         let cp = p.with_clip_rect(clip);
         let fits = (((right - left) + gap) / (tw + gap)).floor().max(1.0) as usize;
@@ -854,13 +855,13 @@ impl Store {
             };
             theme::caption(&cp, Pos2::new(left, y + 10.0 * s), &title, s);
             if count == 0 {
-                cp.text(Pos2::new(left, y + 40.0 * s + th / 2.0), Align2::LEFT_CENTER, if self.searching.is_some() { "Searching\u{2026}" } else { "Nothing found  \u{00B7}  X searches again" }, FontId::proportional(24.0 * s), theme::TEXT_SOFT);
+                cp.text(Pos2::new(left, y + 40.0 * s + th / 2.0), Align2::LEFT_CENTER, if self.searching.is_some() { "Searching\u{2026}" } else { "Nothing found  \u{00B7}  X searches again" }, FontId::proportional(24.0 * s), theme::text_soft());
                 continue;
             }
             // Keep the selection on screen, sliding the row.
             let first = sel.saturating_sub(fits.saturating_sub(2)).min(count.saturating_sub(fits));
             let first = if sel < fits.saturating_sub(1) { 0 } else { first };
-            let slide = ctx.animate_value_with_time(Id::unique(("store-shelf", self.shop, &title)), first as f32 * (tw + gap), 0.18);
+            let slide = ctx.animate_value_m(Id::unique(("store-shelf", self.shop, &title)), first as f32 * (tw + gap), 0.18);
             for k in 0..count + usize::from(more) {
                 let x = left + k as f32 * (tw + gap) - slide;
                 if x > screen.right() || x + tw < screen.left() {
@@ -878,7 +879,7 @@ impl Store {
                 if let Some(label) = label {
                     let fill = if focused { theme::RAISED_HI } else if k == count { Color32::from_white_alpha(14) } else { theme::fade(theme::accent(), 0.22) };
                     cp.rect_filled(tile, radius, fill);
-                    cp.text(tile.center(), Align2::CENTER_CENTER, label, theme::bold(30.0 * s), if current { Color32::WHITE } else { theme::TEXT_SOFT });
+                    cp.text(tile.center(), Align2::CENTER_CENTER, label, theme::bold(30.0 * s), if current { Color32::WHITE } else { theme::text_soft() });
                     if clickable && crate::mouse_clicked(ui, tile, Id::unique(("store-tile", r, k))) {
                         select = Some((r, k));
                     }
@@ -893,7 +894,7 @@ impl Store {
                     None => {
                         cp.rect_filled(tile, radius, Color32::from_white_alpha(14));
                         let font = FontId::proportional(22.0 * s);
-                        cp.text(tile.center(), Align2::CENTER_CENTER, fit(&cp, &it.name, &font, tw - 30.0 * s), font, theme::TEXT_SOFT);
+                        cp.text(tile.center(), Align2::CENTER_CENTER, fit(&cp, &it.name, &font, tw - 30.0 * s), font, theme::text_soft());
                     }
                 }
                 // Discount badge in the corner.
@@ -913,7 +914,7 @@ impl Store {
                 }
             }
             if current && count > fits && sel < count {
-                p.text(Pos2::new(right, y + 12.0 * s), Align2::RIGHT_CENTER, format!("{} of {count}", sel + 1), FontId::proportional(20.0 * s), theme::TEXT_MUTED);
+                p.text(Pos2::new(right, y + 12.0 * s), Align2::RIGHT_CENTER, format!("{} of {count}", sel + 1), FontId::proportional(20.0 * s), theme::text_muted());
             }
         }
         if let Some((r, k)) = select {
@@ -960,7 +961,7 @@ impl Store {
         cp.rect_filled(r, CornerRadius::same((14.0 * s) as u8), bg);
         let Some(d) = d else {
             let msg = if self.details.contains_key(&id) { format!("{} didn't send this game's page", self.shop.name()) } else { "Loading\u{2026}".into() };
-            cp.text(r.center(), Align2::CENTER_CENTER, msg, FontId::proportional(28.0 * s), theme::TEXT_SOFT);
+            cp.text(r.center(), Align2::CENTER_CENTER, msg, FontId::proportional(28.0 * s), theme::text_soft());
             return None;
         };
 
@@ -1051,7 +1052,7 @@ impl Store {
             if x > r.right() - 200.0 * s {
                 break;
             }
-            cp.text(Pos2::new(x, row_y + 12.0 * s), Align2::LEFT_TOP, *k, FontId::proportional(16.0 * s), theme::TEXT_MUTED);
+            cp.text(Pos2::new(x, row_y + 12.0 * s), Align2::LEFT_TOP, *k, FontId::proportional(16.0 * s), theme::text_muted());
             let vr = cp.text(Pos2::new(x, row_y + 64.0 * s), Align2::LEFT_BOTTOM, v, FontId::proportional(28.0 * s), Color32::WHITE);
             x = vr.right().max(x + 150.0 * s) + 56.0 * s;
         }
@@ -1062,19 +1063,19 @@ impl Store {
         // About, and the details beside it.
         let area_top = row_y + 70.0 * s + 34.0 * s;
         let about_w = (w - 88.0 * s) * 0.62;
-        cp.text(Pos2::new(r.left() + 44.0 * s, area_top), Align2::LEFT_TOP, theme::spaced("ABOUT"), theme::bold(15.0 * s), theme::TEXT_MUTED);
+        cp.text(Pos2::new(r.left() + 44.0 * s, area_top), Align2::LEFT_TOP, theme::spaced("ABOUT"), theme::bold(15.0 * s), theme::text_muted());
         let about = if d.about.is_empty() { "\u{2026}".to_string() } else { d.about.clone() };
-        let mut job = egui::text::LayoutJob::simple(about, FontId::proportional(23.0 * s), theme::TEXT_SOFT, about_w);
+        let mut job = egui::text::LayoutJob::simple(about, FontId::proportional(23.0 * s), theme::text_soft(), about_w);
         job.wrap.max_rows = 4;
         job.wrap.overflow_character = Some('\u{2026}');
-        cp.galley(Pos2::new(r.left() + 44.0 * s, area_top + 30.0 * s), cp.layout_job(job), theme::TEXT_SOFT);
+        cp.galley(Pos2::new(r.left() + 44.0 * s, area_top + 30.0 * s), cp.layout_job(job), theme::text_soft());
         let side_x = r.left() + 44.0 * s + about_w + 48.0 * s;
         let mut sy = area_top;
         for (k, v) in [("GENRES", d.genres.join(", ")), ("BY", d.devs.clone())] {
             if v.is_empty() {
                 continue;
             }
-            cp.text(Pos2::new(side_x, sy), Align2::LEFT_TOP, theme::spaced(k), theme::bold(15.0 * s), theme::TEXT_MUTED);
+            cp.text(Pos2::new(side_x, sy), Align2::LEFT_TOP, theme::spaced(k), theme::bold(15.0 * s), theme::text_muted());
             let font = FontId::proportional(22.0 * s);
             cp.text(Pos2::new(side_x, sy + 28.0 * s), Align2::LEFT_TOP, fit(&cp, &v, &font, r.right() - side_x - 44.0 * s), font, Color32::WHITE);
             sy += 70.0 * s;
@@ -1088,7 +1089,7 @@ impl Store {
             let fits = (((w - 88.0 * s) + gap) / (sw + gap)).floor().max(1.0) as usize;
             let cur = if let Spot::Shot(i) = spot { i } else { 0 };
             let first = (cur + 1).saturating_sub(fits);
-            let slide = ctx.animate_value_with_time(Id::unique(("store-shots", &id)), first as f32 * (sw + gap), 0.15);
+            let slide = ctx.animate_value_m(Id::unique(("store-shots", &id)), first as f32 * (sw + gap), 0.15);
             let sp = cp.with_clip_rect(Rect::from_min_max(Pos2::new(r.left() + 30.0 * s, shots_top - 12.0 * s), Pos2::new(r.right() - 30.0 * s, r.bottom())));
             for (i, (thumb, _)) in d.shots.iter().enumerate() {
                 let sx = lx + i as f32 * (sw + gap) - slide;
@@ -1117,8 +1118,8 @@ impl Store {
 
         // More below: the full description.
         if !d.long.is_empty() || !d.minimum.is_empty() {
-            let hint = cp.text(Pos2::new(r.center().x, r.bottom() - 20.0 * s), Align2::CENTER_CENTER, "More about this game", FontId::proportional(18.0 * s), theme::TEXT_MUTED);
-            chevron(&cp, Pos2::new(hint.right() + 16.0 * s, hint.center().y), s, theme::TEXT_MUTED);
+            let hint = cp.text(Pos2::new(r.center().x, r.bottom() - 20.0 * s), Align2::CENTER_CENTER, "More about this game", FontId::proportional(18.0 * s), theme::text_muted());
+            chevron(&cp, Pos2::new(hint.right() + 16.0 * s, hint.center().y), s, theme::text_muted());
         }
         }
 
@@ -1139,7 +1140,7 @@ impl Store {
                         self.image(b, (1920, 1080), false);
                     }
                 }
-                p.text(Pos2::new(screen.center().x, screen.bottom() - 40.0 * s), Align2::CENTER_CENTER, format!("{}  \u{00B7}  {} of {}", d.name, i + 1, d.shots.len()), FontId::proportional(22.0 * s), theme::TEXT_SOFT);
+                p.text(Pos2::new(screen.center().x, screen.bottom() - 40.0 * s), Align2::CENTER_CENTER, format!("{}  \u{00B7}  {} of {}", d.name, i + 1, d.shots.len()), FontId::proportional(22.0 * s), theme::text_soft());
             }
             return None;
         }
@@ -1163,7 +1164,7 @@ impl Store {
         let step = 120.0 * s;
         let scroll = self.page.as_ref().map_or(0, |p| p.scroll);
         let ctx = cp.ctx().clone();
-        let off = ctx.animate_value_with_time(Id::unique(("store-info", self.page.as_ref().map(|p| p.id.clone()))), scroll as f32 * step, 0.15);
+        let off = ctx.animate_value_m(Id::unique(("store-info", self.page.as_ref().map(|p| p.id.clone()))), scroll as f32 * step, 0.15);
         let area = Rect::from_min_max(Pos2::new(r.left(), top - 8.0 * s), Pos2::new(r.right(), r.bottom() - 16.0 * s));
         let ip = cp.with_clip_rect(area.intersect(cp.clip_rect()));
         let left = r.left() + 44.0 * s;
@@ -1174,13 +1175,13 @@ impl Store {
             if text.is_empty() {
                 return y;
             }
-            p.text(Pos2::new(x, y), Align2::LEFT_TOP, theme::spaced(head), theme::bold(15.0 * s), theme::TEXT_MUTED);
+            p.text(Pos2::new(x, y), Align2::LEFT_TOP, theme::spaced(head), theme::bold(15.0 * s), theme::text_muted());
             let mut job = egui::text::LayoutJob::default();
             job.wrap.max_width = w;
-            job.append(text, 0.0, egui::TextFormat { font_id: FontId::proportional(size * s), color: theme::TEXT_SOFT, line_height: Some(size * 1.45 * s), ..Default::default() });
+            job.append(text, 0.0, egui::TextFormat { font_id: FontId::proportional(size * s), color: theme::text_soft(), line_height: Some(size * 1.45 * s), ..Default::default() });
             let g = p.layout_job(job);
             let h = g.size().y;
-            p.galley(Pos2::new(x, y + 28.0 * s), g, theme::TEXT_SOFT);
+            p.galley(Pos2::new(x, y + 28.0 * s), g, theme::text_soft());
             y + 28.0 * s + h + 30.0 * s
         };
         let y0 = top - off;
@@ -1198,7 +1199,7 @@ impl Store {
             p.scroll = p.scroll.min(max);
         }
         if scroll < max {
-            chevron(cp, Pos2::new(r.center().x, r.bottom() - 18.0 * s), s, theme::TEXT_MUTED);
+            chevron(cp, Pos2::new(r.center().x, r.bottom() - 18.0 * s), s, theme::text_muted());
         }
     }
 }
@@ -1230,8 +1231,8 @@ fn price_tag(p: &Painter, pos: Pos2, price: &Price, s: f32, owned: Option<bool>)
             if *off > 0 {
                 x = theme::pill(p, Pos2::new(x, pos.y), &format!("\u{2212}{off}%"), theme::bold(22.0 * s), theme::INK, theme::GOOD, s).right() + 14.0 * s;
                 if let Some(w) = was {
-                    let r = p.text(Pos2::new(x, pos.y), Align2::LEFT_CENTER, w, FontId::proportional(22.0 * s), theme::TEXT_MUTED);
-                    p.line_segment([Pos2::new(r.left(), r.center().y + 1.0 * s), Pos2::new(r.right(), r.center().y + 1.0 * s)], Stroke::new(1.5 * s, theme::TEXT_MUTED));
+                    let r = p.text(Pos2::new(x, pos.y), Align2::LEFT_CENTER, w, FontId::proportional(22.0 * s), theme::text_muted());
+                    p.line_segment([Pos2::new(r.left(), r.center().y + 1.0 * s), Pos2::new(r.right(), r.center().y + 1.0 * s)], Stroke::new(1.5 * s, theme::text_muted()));
                     x = r.right() + 12.0 * s;
                 }
             }

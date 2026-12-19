@@ -4,6 +4,7 @@
 //! Store has no public feed of everything, so it has shelves and search only.
 
 use super::*;
+use crate::theme::Motion;
 
 /// The chips above the grid (the third, Show, is the rest).
 pub const SORT: usize = 0;
@@ -490,7 +491,7 @@ impl Store {
             (Some(t), _) => format!("{} games", thousands(t as u64)),
             (None, _) => format!("{} games", b.items.len()),
         };
-        p.text(Pos2::new(right, cy), Align2::RIGHT_CENTER, count, FontId::proportional(20.0 * s), theme::TEXT_MUTED);
+        p.text(Pos2::new(right, cy), Align2::RIGHT_CENTER, count, FontId::proportional(20.0 * s), theme::text_muted());
 
         // The selected game: name, price, release date and reviews.
         let item = b.selected().cloned();
@@ -501,7 +502,7 @@ impl Store {
             let own = self.own(&it.id, owned).or_else(|| if shop == Shop::Steam { owned(&it.id) } else { None });
             let price = it.price.clone().or_else(|| self.detail(&it.id).map(|d| d.price.clone())).unwrap_or_default();
             let fx = price_tag(p, Pos2::new(left, ny + 46.0 * s), &price, s, own) + 22.0 * s;
-            p.text(Pos2::new(fx, ny + 46.0 * s), Align2::LEFT_CENTER, &it.facts, FontId::proportional(22.0 * s), theme::TEXT_SOFT);
+            p.text(Pos2::new(fx, ny + 46.0 * s), Align2::LEFT_CENTER, &it.facts, FontId::proportional(22.0 * s), theme::text_soft());
         }
 
         // The grid.
@@ -514,7 +515,7 @@ impl Store {
         let cols = (((right - left) + gap) / (tw + gap)).floor().max(1.0) as usize;
         let rows_total = b.items.len().div_ceil(cols);
         let first_row = (sel / cols).saturating_sub(1);
-        let scroll = ctx.animate_value_with_time(Id::unique(("browse-scroll", shop)), first_row as f32 * row_h, 0.18);
+        let scroll = ctx.animate_value_m(Id::unique(("browse-scroll", shop)), first_row as f32 * row_h, 0.18);
         let clip = Rect::from_min_max(Pos2::new(screen.left(), top - 12.0 * s), Pos2::new(screen.right(), bottom));
         let gp = p.with_clip_rect(clip);
         if b.items.is_empty() {
@@ -525,7 +526,7 @@ impl Store {
             } else {
                 "Nothing found  \u{00B7}  try another genre or search".to_string()
             };
-            p.text(Pos2::new(screen.center().x, top + 120.0 * s), Align2::CENTER_CENTER, msg, FontId::proportional(28.0 * s), theme::TEXT_SOFT);
+            p.text(Pos2::new(screen.center().x, top + 120.0 * s), Align2::CENTER_CENTER, msg, FontId::proportional(28.0 * s), theme::text_soft());
         }
         let items = b.items.clone();
         let (loading, more) = (b.loading, b.more);
@@ -548,7 +549,7 @@ impl Store {
                 None => {
                     gp.rect_filled(tile, radius, Color32::from_white_alpha(14));
                     let font = FontId::proportional(20.0 * s);
-                    gp.text(tile.center(), Align2::CENTER_CENTER, fit(&gp, &it.name, &font, tw - 24.0 * s), font, theme::TEXT_SOFT);
+                    gp.text(tile.center(), Align2::CENTER_CENTER, fit(&gp, &it.name, &font, tw - 24.0 * s), font, theme::text_soft());
                 }
             }
             if !focused {
@@ -577,16 +578,16 @@ impl Store {
                 Some(Price::Soon(_)) => "Coming soon".to_string(),
                 _ => String::new(),
             };
-            let pr = gp.text(Pos2::new(tile.right(), cap_y), Align2::RIGHT_CENTER, &price, theme::bold(20.0 * s), if focused { Color32::WHITE } else { theme::TEXT_SOFT });
+            let pr = gp.text(Pos2::new(tile.right(), cap_y), Align2::RIGHT_CENTER, &price, theme::bold(20.0 * s), if focused { Color32::WHITE } else { theme::text_soft() });
             let font = FontId::proportional(20.0 * s);
             let room = (pr.left() - tile.left() - 12.0 * s).max(40.0 * s);
-            gp.text(Pos2::new(tile.left(), cap_y), Align2::LEFT_CENTER, fit(&gp, &it.name, &font, room), font, if focused { Color32::WHITE } else { theme::TEXT_SOFT });
+            gp.text(Pos2::new(tile.left(), cap_y), Align2::LEFT_CENTER, fit(&gp, &it.name, &font, room), font, if focused { Color32::WHITE } else { theme::text_soft() });
             if active && list.is_none() && clip.contains(tile.center()) && crate::mouse_clicked(ui, tile, Id::unique(("browse-tile", k))) {
                 clicked = Some(k);
             }
         }
         if loading && !items.is_empty() {
-            p.text(Pos2::new(screen.center().x, bottom + 26.0 * s), Align2::CENTER_CENTER, "Loading more\u{2026}", FontId::proportional(20.0 * s), theme::TEXT_MUTED);
+            p.text(Pos2::new(screen.center().x, bottom + 26.0 * s), Align2::CENTER_CENTER, "Loading more\u{2026}", FontId::proportional(20.0 * s), theme::text_muted());
         }
 
         // A chip's list.

@@ -327,6 +327,12 @@ fn chord(keys: &[VIRTUAL_KEY]) {
 }
 
 
+/// Press a combination given as raw virtual-key codes (the Game Bar's clip shortcuts).
+pub(crate) fn send_chord(keys: &[u16]) {
+    let v: Vec<VIRTUAL_KEY> = keys.iter().map(|k| *k as VIRTUAL_KEY).collect();
+    chord(&v);
+}
+
 /// Name of the process whose window is in front, and whether it is us.
 pub(crate) fn foreground() -> (String, bool) {
     use windows_sys::Win32::Foundation::CloseHandle;

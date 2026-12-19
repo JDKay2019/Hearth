@@ -1,6 +1,7 @@
 //! The in-game overlay window: its frame, panel, achievements rows, slide animation.
 
 use super::*;
+use crate::theme::Motion;
 
 /// A five-pointed star (favourite mark), drawn as convex pieces.
 /// A rarity tier's name and its pill colours (text, background).
@@ -10,7 +11,7 @@ pub(crate) fn rarity_style(percent: f32) -> (&'static str, Color32, Color32) {
         "Ultra rare" => (Color32::from_rgb(242, 192, 184), Color32::from_rgb(85, 48, 47)),
         "Rare" => (Color32::from_rgb(205, 184, 242), Color32::from_rgb(60, 47, 85)),
         "Uncommon" => (Color32::from_rgb(184, 205, 242), Color32::from_rgb(47, 59, 85)),
-        _ => (theme::TEXT_SOFT, Color32::from_gray(52)),
+        _ => (theme::text_soft(), Color32::from_gray(52)),
     };
     (tier, fg, bg)
 }
@@ -140,7 +141,7 @@ impl App {
             }
         }
         if !unlocked && tex.is_some() && !secret {
-            lock(lp, icon.right_bottom() - Vec2::splat(12.0 * s), 18.0 * s, theme::TEXT_SOFT);
+            lock(lp, icon.right_bottom() - Vec2::splat(12.0 * s), 18.0 * s, theme::text_soft());
         }
         let (name, desc) = if secret { ("Hidden achievement".to_string(), "Keep playing to find out".to_string()) } else { (a.name.clone(), a.desc.clone()) };
         let tx = icon.right() + 18.0 * s;
@@ -160,15 +161,15 @@ impl App {
         }
         if !date.is_empty() {
             let y = if a.rarity.is_some() { cy - 15.0 * s } else { cy };
-            let r = lp.text(Pos2::new(ar.right() - 18.0 * s, y), Align2::RIGHT_CENTER, date, FontId::proportional(17.0 * s), theme::TEXT_MUTED);
+            let r = lp.text(Pos2::new(ar.right() - 18.0 * s, y), Align2::RIGHT_CENTER, date, FontId::proportional(17.0 * s), theme::text_muted());
             right_w = f32::max(right_w, r.width());
         }
         let tw = ar.right() - tx - 16.0 * s - if right_w > 0.0 { right_w + 18.0 * s } else { 0.0 };
         let ink = if unlocked { Color32::WHITE } else { Color32::from_gray(175) };
         let ng = elide(lp, name, FontId::new(23.0 * s, FontFamily::Name(BOLD.into())), ink, tw);
-        let dg = elide(lp, desc, FontId::proportional(18.0 * s), theme::TEXT_MUTED, tw);
+        let dg = elide(lp, desc, FontId::proportional(18.0 * s), theme::text_muted(), tw);
         lp.galley(Pos2::new(tx, cy - ng.size().y - 1.0 * s), ng, ink);
-        lp.galley(Pos2::new(tx, cy + 3.0 * s), dg, theme::TEXT_MUTED);
+        lp.galley(Pos2::new(tx, cy + 3.0 * s), dg, theme::text_muted());
     }
 
     /// The in-game overlay's panel: the running game (art, this session, live
@@ -251,7 +252,7 @@ impl App {
                 let cw = inner.width() / stats.len() as f32;
                 for (k, (label, value)) in stats.iter().enumerate() {
                     let x = inner.left() + k as f32 * cw;
-                    p.text(Pos2::new(x, sy), Align2::LEFT_TOP, *label, small(label), theme::TEXT_MUTED);
+                    p.text(Pos2::new(x, sy), Align2::LEFT_TOP, *label, small(label), theme::text_muted());
                     p.text(Pos2::new(x, sy + 20.0 * s), Align2::LEFT_TOP, value, FontId::proportional(26.0 * s), Color32::WHITE);
                 }
                 // Resume, Home screen, Switch to desktop.
@@ -263,7 +264,7 @@ impl App {
             Page::Achievements => {
                 p.text(Pos2::new(inner.left(), panel.top() + 80.0 * s), Align2::LEFT_CENTER, "Achievements", FontId::new(40.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
                 if let Some(g) = &game {
-                    p.text(Pos2::new(inner.left(), panel.top() + 122.0 * s), Align2::LEFT_CENTER, &g.name, FontId::proportional(22.0 * s), theme::TEXT_MUTED);
+                    p.text(Pos2::new(inner.left(), panel.top() + 122.0 * s), Align2::LEFT_CENTER, &g.name, FontId::proportional(22.0 * s), theme::text_muted());
                 }
                 y = panel.top() + 160.0 * s;
             }
@@ -288,7 +289,7 @@ impl App {
             _ => None,
         };
         let (got, total) = info.as_ref().map_or((0, 0), |i| (i.unlocked(), i.achs.len()));
-        p.text(Pos2::new(inner.left(), y), Align2::LEFT_TOP, if total > 0 { format!("ACHIEVEMENTS  \u{b7}  {got} OF {total}") } else { "ACHIEVEMENTS".into() }, small(""), theme::TEXT_MUTED);
+        p.text(Pos2::new(inner.left(), y), Align2::LEFT_TOP, if total > 0 { format!("ACHIEVEMENTS  \u{b7}  {got} OF {total}") } else { "ACHIEVEMENTS".into() }, small(""), theme::text_muted());
         if total > 0 {
             let bar = Rect::from_min_size(Pos2::new(inner.right() - 120.0 * s, y + 6.0 * s), Vec2::new(120.0 * s, 6.0 * s));
             p.rect_filled(bar, CornerRadius::same(3), Color32::from_gray(50));
@@ -296,7 +297,7 @@ impl App {
         }
         y += 30.0 * s;
         if let Some(n) = note {
-            p.text(Pos2::new(inner.left(), y + 6.0 * s), Align2::LEFT_TOP, n, FontId::proportional(22.0 * s), theme::TEXT_SOFT);
+            p.text(Pos2::new(inner.left(), y + 6.0 * s), Align2::LEFT_TOP, n, FontId::proportional(22.0 * s), theme::text_soft());
             return;
         }
         let Some(info) = info else { return };
@@ -306,7 +307,7 @@ impl App {
         if full {
             self.ov_ach_sel = self.ov_ach_sel.min(info.achs.len().saturating_sub(1));
             let first = self.ov_ach_sel.saturating_sub(visible.saturating_sub(1));
-            let scroll = self.ctx.animate_value_with_time(Id::unique("ov-ach-scroll"), first as f32 * (ih + gap), 0.15);
+            let scroll = self.ctx.animate_value_m(Id::unique("ov-ach-scroll"), first as f32 * (ih + gap), 0.15);
             let lp = p.with_clip_rect(Rect::from_min_max(Pos2::new(panel.left(), y), Pos2::new(panel.right(), bottom + 4.0 * s)));
             for (i, a) in info.achs.iter().enumerate() {
                 let top = y + i as f32 * (ih + gap) - scroll;
@@ -362,7 +363,7 @@ impl App {
                 // The rail: one icon per section, the open one lit.
                 let cur = self.menu.as_ref().map_or(0, |m| ov_section(m.page));
                 let lbl = FontId::new(15.0 * s, FontFamily::Name(BOLD.into()));
-                p.text(Pos2::new(rail.center().x, rail.top() + 36.0 * s), Align2::CENTER_CENTER, "LB", lbl.clone(), theme::TEXT_OFF);
+                p.text(Pos2::new(rail.center().x, rail.top() + 36.0 * s), Align2::CENTER_CENTER, "LB", lbl.clone(), theme::text_off());
                 let mut iy = rail.top() + 92.0 * s;
                 let mut rail_click = None;
                 for (i, (_, glyph, _)) in OV_SECTIONS.iter().enumerate() {
@@ -375,7 +376,7 @@ impl App {
                         theme::glow(&p, r, 12.0 * s, s, 0.8);
                         p.rect_filled(r, theme::radius(12.0 * s), theme::accent());
                     }
-                    let ink = if on { theme::on_accent() } else { theme::TEXT_MUTED };
+                    let ink = if on { theme::on_accent() } else { theme::text_muted() };
                     if glyph.is_empty() {
                         star(&p, r.center(), 14.0 * s, ink);
                     } else {
@@ -383,12 +384,12 @@ impl App {
                     }
                     iy += 76.0 * s;
                 }
-                p.text(Pos2::new(rail.center().x, iy - 20.0 * s), Align2::CENTER_CENTER, "RB", lbl, theme::TEXT_OFF);
+                p.text(Pos2::new(rail.center().x, iy - 20.0 * s), Align2::CENTER_CENTER, "RB", lbl, theme::text_off());
                 if let Some(i) = rail_click {
                     self.open_page(OV_SECTIONS[i].0);
                 }
                 let (h, m) = system::clock();
-                p.text(Pos2::new(rail.center().x, rail.bottom() - 60.0 * s), Align2::CENTER_CENTER, format!("{h}:{m:02}"), FontId::proportional(20.0 * s), theme::TEXT_SOFT);
+                p.text(Pos2::new(rail.center().x, rail.bottom() - 60.0 * s), Align2::CENTER_CENTER, format!("{h}:{m:02}"), FontId::proportional(20.0 * s), theme::text_soft());
                 self.ov_panel(ui, &p, panel, s);
                 // Hints.
                 let y = screen.bottom() - 60.0 * s;
@@ -400,14 +401,14 @@ impl App {
                 let a = prompts::draw(&p, Pos2::new(x + w / 2.0, y), gr, "LB", style);
                 let w = prompts::width(&p, "RB", gr, style);
                 let b = prompts::draw(&p, Pos2::new(a.right() + 6.0 * s + w / 2.0, y), gr, "RB", style);
-                let r = p.text(Pos2::new(b.right() + 10.0 * s, y), Align2::LEFT_CENTER, "Sections", font.clone(), theme::TEXT_SOFT);
+                let r = p.text(Pos2::new(b.right() + 10.0 * s, y), Align2::LEFT_CENTER, "Sections", font.clone(), theme::text_soft());
                 x = r.right() + 36.0 * s;
                 let on_list = self.menu.as_ref().is_some_and(|m| m.page == Page::Achievements);
                 let hints: &[(&str, &str, Color32)] = if on_list { &[("B", "Back", Color32::from_rgb(220, 80, 70))] } else { &[("A", "Select", Color32::from_rgb(92, 196, 92)), ("B", "Back", Color32::from_rgb(220, 80, 70))] };
                 for &(b, label, _) in hints {
                     let w = prompts::width(&p, b, gr, style);
                     let g = prompts::draw(&p, Pos2::new(x + w / 2.0, y), gr, b, style);
-                    let r = p.text(Pos2::new(g.right() + 10.0 * s, y), Align2::LEFT_CENTER, label, font.clone(), theme::TEXT_SOFT);
+                    let r = p.text(Pos2::new(g.right() + 10.0 * s, y), Align2::LEFT_CENTER, label, font.clone(), theme::text_soft());
                     if self.m.click(Rect::from_min_max(Pos2::new(x, y - 16.0 * s), Pos2::new(r.right(), y + 16.0 * s))) {
                         self.click_navs.extend(hint_nav(b));
                     }

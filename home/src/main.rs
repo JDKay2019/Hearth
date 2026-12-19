@@ -49,7 +49,9 @@ mod notice;
 mod notifs;
 mod cloud;
 mod power;
+mod capture;
 mod remoteplay;
+mod captureui;
 mod achwatch;
 mod store;
 mod media;
@@ -168,7 +170,7 @@ const CONFIRM_DELAY: Duration = Duration::from_millis(500);
 const KEEP_SECS: u64 = 15;
 // Content is laid out around the screen centre; above 125% the game row would
 // run into the button hints.
-const UI_SCALES: &[f32] = &[0.8, 0.9, 1.0, 1.1, 1.25];
+const UI_SCALES: &[f32] = &[0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
 impl Menu {
     fn at(page: Page, sel: usize) -> Menu {
@@ -206,6 +208,8 @@ struct SettingsState {
     stat_rows: Vec<(String, String, bool)>,
     /// Remote play page: what is installed and running (looked up when it opens).
     rp: remoteplay::Status,
+    /// Captures page: the newest clips (read when it opens).
+    clips: Vec<capture::Clip>,
     /// Power page: hibernation is turned on in Windows (read when it opens).
     hib_ok: bool,
     gog_pick: Option<(String, String)>,
@@ -346,6 +350,8 @@ struct App {
     sounds_on: bool,
     /// Achievement popups over a running Steam game (Settings › Interface).
     ach_popup: bool,
+    high_contrast: bool,
+    reduce_motion: bool,
     /// Newly unlocked achievements of the running game, from `achwatch`.
     ach_rx: Option<std::sync::mpsc::Receiver<String>>,
     /// A sleep / shut down / close was held back once because Steam seemed to be syncing.
@@ -648,6 +654,8 @@ impl App {
             prompt_setting: prefs::prompts(),
             keys_last: false,
             ach_popup: prefs::ach_popup(),
+            high_contrast: { let on = prefs::high_contrast(); theme::set_high_contrast(on); on },
+            reduce_motion: { let on = prefs::reduce_motion(); theme::set_reduce_motion(on); on },
             ach_rx: system::TEST_MODE.load(Ordering::Relaxed).then(|| std::env::args().any(|a| a == "--ach-sample")).filter(|b| *b).map(|_| { let (tx, rx) = std::sync::mpsc::channel(); let c = cc.egui_ctx.clone(); std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(2500)); let _ = tx.send("Sample achievement".to_string()); c.request_repaint(); }); rx }),
             cloud_warned: None,
             power_rx,

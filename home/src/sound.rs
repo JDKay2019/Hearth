@@ -56,13 +56,24 @@ fn wav(notes: &[(f32, f32)], volume: f32) -> Vec<u8> {
     v
 }
 
+/// A sound pack: Hearth\sounds\move.wav, select.wav and back.wav (any of them) replace the made tones.
+/// Only a plain WAV under 2 MB is taken; anything else falls back to the tone.
+fn pick(custom: Option<Vec<u8>>, made: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
+    match custom {
+        Some(b) if b.len() > 44 && b.len() < 2_000_000 && &b[0..4] == b"RIFF" && &b[8..12] == b"WAVE" => b,
+        _ => made(),
+    }
+}
+
 fn sounds() -> &'static [Vec<u8>; 3] {
     static S: OnceLock<[Vec<u8>; 3]> = OnceLock::new();
     S.get_or_init(|| {
+        let dir = crate::prefs::data_dir().map(|d| d.join("sounds"));
+        let custom = |name: &str| dir.as_ref().and_then(|d| std::fs::read(d.join(name)).ok());
         [
-            wav(&[(1320.0, 30.0)], 0.10),                 // move: a soft tick
-            wav(&[(880.0, 40.0), (1320.0, 70.0)], 0.13),  // select: up
-            wav(&[(990.0, 40.0), (660.0, 70.0)], 0.12),   // back: down
+            pick(custom("move.wav"), || wav(&[(1320.0, 30.0)], 0.10)),                // move: a soft tick
+            pick(custom("select.wav"), || wav(&[(880.0, 40.0), (1320.0, 70.0)], 0.13)), // select: up
+            pick(custom("back.wav"), || wav(&[(990.0, 40.0), (660.0, 70.0)], 0.12)),   // back: down
         ]
     })
 }
@@ -92,6 +103,15 @@ pub fn nav(n: Nav) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sound_pack_files_are_checked() {
+        let good = wav(&[(500.0, 10.0)], 0.1);
+        assert_eq!(pick(Some(good.clone()), || vec![1]), good);
+        assert_eq!(pick(Some(b"not a wav at all, certainly not one".to_vec()), || vec![1]), vec![1]);
+        assert_eq!(pick(Some(vec![0; 3_000_000]), || vec![2]), vec![2]);
+        assert_eq!(pick(None, || vec![3]), vec![3]);
+    }
 
     #[test]
     fn wav_header_matches_data() {

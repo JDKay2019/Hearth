@@ -166,16 +166,16 @@ impl App {
             }
         let resume = p.text(Pos2::new(x, y), Align2::LEFT_CENTER, "Resume", FontId::new(44.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
         let name = files::fit(p, &g.name, &FontId::proportional(24.0 * s), screen.right() - x - theme::MARGIN * s);
-        let named = p.text(Pos2::new(x, resume.bottom() + 20.0 * s), Align2::LEFT_CENTER, name, FontId::proportional(24.0 * s), theme::TEXT_SOFT);
+        let named = p.text(Pos2::new(x, resume.bottom() + 20.0 * s), Align2::LEFT_CENTER, name, FontId::proportional(24.0 * s), theme::text_soft());
         let played = self.play_since.filter(|(id, _)| *id == g.appid).map(|(_, at)| live::play_time(at.elapsed()));
         let mut yy = named.bottom() + 36.0 * s;
         if let Some(t) = played {
-            p.text(Pos2::new(x, yy), Align2::LEFT_CENTER, "Playing for", FontId::proportional(22.0 * s), theme::TEXT_MUTED);
+            p.text(Pos2::new(x, yy), Align2::LEFT_CENTER, "Playing for", FontId::proportional(22.0 * s), theme::text_muted());
             yy += 34.0 * s;
             p.text(Pos2::new(x, yy), Align2::LEFT_CENTER, t, FontId::new(32.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
             yy += 48.0 * s;
         }
-        p.text(Pos2::new(x, yy), Align2::LEFT_CENTER, "Select the game to resume", FontId::proportional(20.0 * s), theme::TEXT_MUTED);
+        p.text(Pos2::new(x, yy), Align2::LEFT_CENTER, "Select the game to resume", FontId::proportional(20.0 * s), theme::text_muted());
         // The minute changes the play time.
         self.ctx.request_repaint_after(Duration::from_secs(60 - system::unix_now() % 60));
         if !self.ghost && mouse_clicked(ui, frame.union(resume), Id::unique("resume-card")) {

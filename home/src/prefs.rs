@@ -164,7 +164,7 @@ pub fn load_ui_scale() -> f32 {
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| read_key(&t, "ui_scale"))
         .and_then(|v| v.parse::<f32>().ok())
-        .filter(|v| (0.75..=1.25).contains(v))
+        .filter(|v| (0.75..=2.0).contains(v))
         .unwrap_or(1.0)
 }
 
@@ -399,6 +399,24 @@ pub fn ach_popup() -> bool {
 
 pub fn set_ach_popup(on: bool) {
     write_key("ach_popup", if on { "1" } else { "0" });
+}
+
+/// Settings › Interface › High contrast (off unless turned on).
+pub fn high_contrast() -> bool {
+    read_key(&read_ini(), "high_contrast").as_deref() == Some("1")
+}
+
+pub fn set_high_contrast(on: bool) {
+    write_key("high_contrast", if on { "1" } else { "0" });
+}
+
+/// Settings › Interface › Reduce motion (off unless turned on).
+pub fn reduce_motion() -> bool {
+    read_key(&read_ini(), "reduce_motion").as_deref() == Some("1")
+}
+
+pub fn set_reduce_motion(on: bool) {
+    write_key("reduce_motion", if on { "1" } else { "0" });
 }
 
 /// Sleep when idle: seconds of no input before the PC sleeps (0 = off, the default).

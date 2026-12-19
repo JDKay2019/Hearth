@@ -169,7 +169,7 @@ impl App {
             None => ("Picking\u{2026}".to_string(), "Asking the guide".to_string()),
         };
         let big = p.layout_no_wrap(title, FontId::new(32.0 * s, FontFamily::Name(BOLD.into())), Color32::WHITE);
-        let small = p.layout(sub, FontId::proportional(22.0 * s), theme::TEXT_SOFT, 900.0 * s);
+        let small = p.layout(sub, FontId::proportional(22.0 * s), theme::text_soft(), 900.0 * s);
         let w = big.size().x.max(small.size().x).max(420.0 * s) + 64.0 * s;
         let h = big.size().y + small.size().y + 40.0 * s + if pk.appid != 0 { 34.0 * s } else { 0.0 };
         let r = Rect::from_center_size(Pos2::new(screen.center().x, screen.bottom() - 120.0 * s - h / 2.0), Vec2::new(w, h));
@@ -180,7 +180,7 @@ impl App {
         let (bh, sh) = (big.size().y, small.size().y);
         p.galley(Pos2::new(r.center().x - big.size().x / 2.0, y), big, Color32::WHITE);
         y += bh;
-        p.galley(Pos2::new(r.center().x - small.size().x / 2.0, y), small, theme::TEXT_SOFT);
+        p.galley(Pos2::new(r.center().x - small.size().x / 2.0, y), small, theme::text_soft());
         if pk.appid != 0 {
             y += sh + 8.0 * s;
             p.text(Pos2::new(r.center().x, y + 12.0 * s), Align2::CENTER_CENTER, "A  Open its card      B  Dismiss", FontId::proportional(20.0 * s), theme::accent());

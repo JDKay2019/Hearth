@@ -357,6 +357,8 @@ impl App {
             Action::StatRow(i) => st.stat_rows.get(i as usize).map(|r| r.1.clone()).unwrap_or_default(),
             Action::NotifItem(i) => st.notif_rows.get(i as usize).map(|e| notifs::ago_now(e.at)).unwrap_or_default(),
             Action::AchPopup => on_off(self.ach_popup),
+            Action::HighContrast => on_off(self.high_contrast),
+            Action::ReduceMotion => on_off(self.reduce_motion),
             Action::IdleSleep => power::IDLE_CHOICES[power::nearest(power::IDLE_CHOICES, power::idle_limit())].0.into(),
             Action::SleepIn => power::sleep_in_text(power::sleep_in_deadline(), system::unix_now()),
             Action::Hibernate => if st.hib_ok { String::new() } else { "Turned off in Windows".into() },
@@ -847,6 +849,20 @@ impl App {
                 let secs = power::IN_CHOICES[downloads::step(i as u8, dir, power::IN_CHOICES.len()) as usize].1;
                 power::set_sleep_in(secs, system::unix_now());
             }
+            Action::HighContrast => {
+                self.high_contrast = !self.high_contrast;
+                theme::set_high_contrast(self.high_contrast);
+                if !dry {
+                    prefs::set_high_contrast(self.high_contrast);
+                }
+            }
+            Action::ReduceMotion => {
+                self.reduce_motion = !self.reduce_motion;
+                theme::set_reduce_motion(self.reduce_motion);
+                if !dry {
+                    prefs::set_reduce_motion(self.reduce_motion);
+                }
+            }
             Action::AchPopup => {
                 self.ach_popup = !self.ach_popup;
                 if !dry {
@@ -1252,7 +1268,7 @@ impl App {
             return (format!("Ryzen Master: {e}"), theme::WARN);
         }
         let stock = st.ppt_stock.map(|w| format!(" \u{00B7} stock {w} W")).unwrap_or_default();
-        (format!("Usual \u{00B7} until the PC restarts{stock}"), theme::TEXT_MUTED)
+        (format!("Usual \u{00B7} until the PC restarts{stock}"), theme::text_muted())
     }
 
     pub(crate) fn cpu_apply(&mut self) {

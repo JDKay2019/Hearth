@@ -2,6 +2,7 @@
 //! API key rows of Settings › AI guide.
 
 use super::*;
+use crate::theme::Motion;
 
 /// The questions offered before a conversation starts; then the last row turns
 /// the screenshot on or off.
@@ -236,14 +237,14 @@ impl App {
             (Some(m), false) => m,
             (None, _) => "Not set up".to_string(),
         };
-        p.text(Pos2::new(inner.left(), panel.top() + 122.0 * s), Align2::LEFT_CENTER, who, FontId::proportional(22.0 * s), theme::TEXT_MUTED);
+        p.text(Pos2::new(inner.left(), panel.top() + 122.0 * s), Align2::LEFT_CENTER, who, FontId::proportional(22.0 * s), theme::text_muted());
         let top = panel.top() + 160.0 * s;
         let bottom = panel.bottom() - 100.0 * s;
         let font = FontId::proportional(24.0 * s);
         if !self.guide.ready() {
             let text = "To use the guide, open Menu \u{203A} Settings \u{203A} AI guide on the home screen, then choose a provider and a model and add your API key.";
-            let g = p.layout(text.into(), font, theme::TEXT_SOFT, inner.width());
-            p.galley(Pos2::new(inner.left(), top + 10.0 * s), g, theme::TEXT_SOFT);
+            let g = p.layout(text.into(), font, theme::text_soft(), inner.width());
+            p.galley(Pos2::new(inner.left(), top + 10.0 * s), g, theme::text_soft());
             return;
         }
         let shot = if self.guide.shot { "On" } else { "Off" };
@@ -257,7 +258,7 @@ impl App {
                     theme::selection(p, r, 12.0 * s, s);
                 }
                 let label = PRESETS.get(i).map_or_else(|| format!("Send a screenshot: {shot}"), |t| t.to_string());
-                p.text(Pos2::new(r.left() + 28.0 * s, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(29.0 * s), if on { theme::TEXT } else { theme::TEXT_SOFT });
+                p.text(Pos2::new(r.left() + 28.0 * s, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(29.0 * s), if on { theme::TEXT } else { theme::text_soft() });
                 if self.m.hover(r) {
                     self.guide.sel = i;
                 }
@@ -266,8 +267,8 @@ impl App {
                 }
                 y += 76.0 * s;
             }
-            let note = p.layout("\u{201C}I'm stuck here\u{201D} always sends a screenshot of the game.".into(), FontId::proportional(19.0 * s), theme::TEXT_MUTED, inner.width());
-            p.galley(Pos2::new(inner.left(), y + 12.0 * s), note, theme::TEXT_MUTED);
+            let note = p.layout("\u{201C}I'm stuck here\u{201D} always sends a screenshot of the game.".into(), FontId::proportional(19.0 * s), theme::text_muted(), inner.width());
+            p.galley(Pos2::new(inner.left(), y + 12.0 * s), note, theme::text_muted());
         } else {
             let row = 56.0 * s;
             let view = Rect::from_min_max(Pos2::new(inner.left(), top), Pos2::new(inner.right(), bottom - row - 20.0 * s));
@@ -289,7 +290,7 @@ impl App {
                 if !answer.trim().is_empty() {
                     add(answer.trim().to_string(), theme::TEXT, font.clone(), 12.0 * s);
                 } else if last && waiting {
-                    add(self.guide.status.to_string(), theme::TEXT_MUTED, font.clone(), 12.0 * s);
+                    add(self.guide.status.to_string(), theme::text_muted(), font.clone(), 12.0 * s);
                 }
                 if let Some(e) = &t.error {
                     add(e.clone(), theme::WARN, FontId::proportional(21.0 * s), 12.0 * s);
@@ -303,7 +304,7 @@ impl App {
                 g.scroll = (newest / s).min(g.max_scroll);
             }
             g.scroll = g.scroll.min(g.max_scroll);
-            let at = self.ctx.animate_value_with_time(Id::unique("guide-scroll"), g.scroll, 0.12) * s;
+            let at = self.ctx.animate_value_m(Id::unique("guide-scroll"), g.scroll, 0.12) * s;
             let clip = p.with_clip_rect(view);
             for (top_of, galley, color) in blocks {
                 clip.galley(Pos2::new(view.left(), view.top() + top_of - at), galley, color);
@@ -311,7 +312,7 @@ impl App {
             let chevron = |y: f32, dir: f32| {
                 let c = Pos2::new(panel.center().x, y);
                 let (dx, dy) = (10.0 * s, 5.0 * s * dir);
-                let stroke = Stroke::new(2.5 * s, theme::TEXT_MUTED);
+                let stroke = Stroke::new(2.5 * s, theme::text_muted());
                 p.line_segment([c + Vec2::new(-dx, -dy), c + Vec2::new(0.0, dy)], stroke);
                 p.line_segment([c + Vec2::new(0.0, dy), c + Vec2::new(dx, -dy)], stroke);
             };
@@ -330,7 +331,7 @@ impl App {
                 if on {
                     theme::selection(p, r, 12.0 * s, s);
                 }
-                p.text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(21.0 * s), if on { theme::TEXT } else { theme::TEXT_SOFT });
+                p.text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(21.0 * s), if on { theme::TEXT } else { theme::text_soft() });
                 if self.m.hover(r) {
                     self.guide.sel = i;
                 }
