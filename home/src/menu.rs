@@ -455,9 +455,10 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                 self.refresh();
                 self.toast(format!("{} games", self.games.len()));
             }
-            Action::Sleep | Action::Restart | Action::ShutDown if self.dry_run => {
+            Action::Sleep | Action::Hibernate | Action::Restart | Action::ShutDown if self.dry_run => {
                 self.toast(format!("Dry run: would {}", match a {
                     Action::Sleep => "sleep",
+                    Action::Hibernate => "hibernate",
                     Action::Restart => "restart",
                     _ => "shut down",
                 }));
@@ -471,8 +472,18 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
                 }
                 self.menu = Some(Menu::at(Page::GpuTuning, 0));
             }
-            Action::Sleep | Action::Restart | Action::ShutDown if self.cloud_hold(match a { Action::Sleep => "Sleep", Action::Restart => "Restart", _ => "Shut down" }) => {}
-            Action::Sleep => system::sleep(),
+            Action::Hibernate if !self.settings.hib_ok => {
+                self.toast("Hibernate is turned off in Windows (powercfg /hibernate on, as administrator)".into());
+                self.menu = Some(Menu::at(Page::Power, 1));
+            }
+            Action::Sleep | Action::Hibernate | Action::Restart | Action::ShutDown if self.cloud_hold(match a { Action::Sleep => "Sleep", Action::Hibernate => "Hibernate", Action::Restart => "Restart", _ => "Shut down" }) => {}
+            Action::Sleep => {
+                power::perform(&power::Real, power::Act::Sleep, self.dry_run);
+            }
+            Action::Hibernate => {
+                power::perform(&power::Real, power::Act::Hibernate, self.dry_run);
+            }
+            Action::RpSunshine | Action::RpMoonlight => self.remote_play_action(a),
             Action::Restart => system::restart(),
             Action::ShutDown => system::shut_down(),
             // Menu-only actions are handled in nav().
@@ -509,6 +520,8 @@ Pos2::new(panel.left() + 56.0 * s, panel.top() + 80.0 * s), Align2::LEFT_CENTER,
             Page::Network | Page::NetSaved => self.quick.refresh(),
             Page::NetIp => self.netui.draft = netui::adapter(&self.qs, self.netui.adapter).map(netui::Draft::from),
             Page::Audio => self.read_audio(),
+            Page::Power => self.settings.hib_ok = system::hibernate_enabled(),
+            Page::RemotePlay => self.settings.rp = remoteplay::detect(&remoteplay::Real),
             Page::Cpu => {
                 self.cpu_pending.clear();
                 let c = self.ctx.clone();

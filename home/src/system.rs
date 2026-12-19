@@ -115,17 +115,69 @@ fn portable_command(arg: &str) -> bool {
     }
 }
 
+/// Power calls are refused in a test or dry run, whoever asks.
+fn power_refused(what: &str) -> bool {
+    let refused = TEST_MODE.load(Ordering::Relaxed);
+    if refused {
+        log(&format!("power: {what} refused in a test run"));
+    }
+    refused
+}
+
 pub fn sleep() {
+    if power_refused("sleep") {
+        return;
+    }
     unsafe {
         windows_sys::Win32::System::Power::SetSuspendState(0, 0, 0);
     }
 }
 
+/// Hibernate (needs hibernation turned on: see `hibernate_enabled`).
+pub fn hibernate() {
+    if power_refused("hibernate") {
+        return;
+    }
+    unsafe {
+        windows_sys::Win32::System::Power::SetSuspendState(1, 0, 0);
+    }
+}
+
+/// Is hibernation turned on in Windows (`powercfg /hibernate on`)?
+pub fn hibernate_enabled() -> bool {
+    let key = w("SYSTEM\\CurrentControlSet\\Control\\Power");
+    let val = w("HibernateEnabled");
+    let mut v = 0u32;
+    let mut len = 4u32;
+    let r = unsafe {
+        RegGetValueW(windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE, key.as_ptr(), val.as_ptr(), RRF_RT_REG_DWORD, std::ptr::null_mut(), &mut v as *mut _ as *mut _, &mut len)
+    };
+    r == 0 && v != 0
+}
+
+/// Is a Windows service of this name installed?
+pub fn service_installed(name: &str) -> bool {
+    use windows_sys::Win32::System::Registry::{RegCloseKey, RegOpenKeyExW, KEY_READ};
+    let key = w(&format!("SYSTEM\\CurrentControlSet\\Services\\{name}"));
+    let mut h = std::ptr::null_mut();
+    let r = unsafe { RegOpenKeyExW(windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE, key.as_ptr(), 0, KEY_READ, &mut h) };
+    if r == 0 {
+        unsafe { RegCloseKey(h) };
+    }
+    r == 0
+}
+
 pub fn restart() {
+    if power_refused("restart") {
+        return;
+    }
     let _ = Command::new("shutdown.exe").args(["/r", "/t", "0"]).creation_flags(CREATE_NO_WINDOW).spawn();
 }
 
 pub fn shut_down() {
+    if power_refused("shut down") {
+        return;
+    }
     let _ = Command::new("shutdown.exe").args(["/s", "/t", "0"]).creation_flags(CREATE_NO_WINDOW).spawn();
 }
 

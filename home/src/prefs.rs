@@ -395,3 +395,12 @@ pub fn ach_popup() -> bool {
 pub fn set_ach_popup(on: bool) {
     write_key("ach_popup", if on { "1" } else { "0" });
 }
+
+/// Sleep when idle: seconds of no input before the PC sleeps (0 = off, the default).
+pub fn idle_sleep_secs() -> u64 {
+    read_key(&read_ini(), "idle_sleep").and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+pub fn set_idle_sleep_secs(secs: u64) {
+    write_key("idle_sleep", &secs.to_string());
+}

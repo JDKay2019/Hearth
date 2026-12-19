@@ -103,7 +103,7 @@ A program on a drive that isn't plugged in is left out until it is.
 | **LB / RB** (keyboard: Q / E or Page Up / Down) | Switch section: **Games**, **Apps**, **Media**, **Store** (see below) |
 | **LT / RT** (keyboard: Z / C) | In Games the previous / next row (wrapping round); in Apps its categories |
 | **Y** on the game rows | **Find games**: **Search** (type a name; results show as you type, best matches first, and first letters work too: "cs2" finds Counter-Strike 2), **All games shows** (Installed, Everything you own or Not installed) and **Sort by** (Recently played, Name or Store, installed games first). Search results replace the rows; **B** clears the search. Also **Surprise me** (a random installed game, leaning toward ones never played or not played for a while) and, when an AI guide is set up, **Ask the guide to pick** (the guide is sent each installed game's title, store, play time, last played and number of achievements unlocked, never a screenshot or achievement names, and is asked not to spoil anything). The pick shows at the bottom as a shortcut: **A** opens the game's card, **B** dismisses. Without an answer from the guide you get a surprise pick. Elsewhere Y is Menu, as before |
-| **Start** (or **Y** away from the game rows) | Menu: Switch to desktop, Web browser, Files, Apps, Open now, Friends, Refresh library, Performance, Settings, Power |
+| **Start** (or **Y** away from the game rows) | Menu: Switch to desktop, Web browser, Files, Apps, Open now, Friends, Refresh library, Downloads, Notifications, Performance, Settings, Remote play, Power |
 | **Up** from the first row | The status control by the clock: network, Bluetooth, volume (and battery on PCs that have one) in one rounded button, shown on every page. A opens Quick settings, Down or B goes back |
 | **View** (or click the status control) | Quick settings: network, Wi-Fi, Bluetooth, volume |
 | **Xbox button** | Home: from any app or the desktop it brings the home screen back; on the home screen it closes menus and goes to the first game of Recent games. In a game, a **press opens the in-game overlay** at once (see below; B closes it), and **holding it for 1 s** closes it again and brings the home screen up while the game keeps running: the game is first in its row with a "Playing" badge, and the Xbox button again (or **Resume** on its card) goes back into it. Every controller is read, so Steam Input's virtual pad doesn't hide the press (turn off Steam's own Xbox-button overlay in Steam's controller settings) |
@@ -544,8 +544,26 @@ A program on a drive that isn't plugged in is left out until it is.
     **Live picture of the game** on the Resume card on or off.
     All saved
     in `%LOCALAPPDATA%\Hearth\home.ini`.
-- **Power** is a page of its own (Sleep, Restart, Shut down). Restart and
-  Shut down need a second press of A, half a second or more after the first.
+- **Power** is a page of its own (Sleep, Hibernate, Restart, Shut down).
+  Hibernate, Restart and Shut down need a second press of A, half a second or
+  more after the first; Hibernate says "Turned off in Windows" until you run
+  `powercfg /hibernate on` (as administrator). Sleep, Hibernate, Restart and
+  Shut down wait once if Steam seems to be syncing cloud saves.
+  - **Sleep when idle** (Never, 15 min to 3 hours; default Never): sleeps the PC
+    when nobody has touched the keyboard, mouse or a controller for that long.
+    A notice (over a game, else a toast) warns 30 s before. Never while a game
+    is running; a stream from Sunshine / Moonlight counts as input. After a
+    sleep the timer starts again.
+  - **Sleep in** (15 min to 2 hours): a one-off countdown (to fall asleep to a
+    video); touching things does not cancel it, set it to Not set to cancel.
+  - A controller can't wake the PC from sleep (Windows doesn't wake on an
+    XInput pad or its dongle): use the power button or a key.
+- **Remote play** (Menu › Remote play): shows whether **Sunshine** (the
+  streaming host Moonlight connects to) is installed and running and starts or
+  stops it (if it runs as a Windows service it only shows that: stopping it
+  needs administrator rights), and opens **Moonlight** to stream from another
+  PC. Hearth installs and configures neither. Steam Remote Play is turned on in
+  Steam's own settings.
 - Quitting a game, or leaving Big Picture if Steam opens it, brings the home
   screen back.
 - If the home screen closes, it is started again; if it closes 3 times in a

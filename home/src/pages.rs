@@ -53,6 +53,8 @@ pub(crate) enum Page {
     Downloads,
     /// Menu › Notifications: what was shown over the game or as a toast, newest first.
     Notifications,
+    /// Menu › Remote play: the Sunshine host and the Moonlight client.
+    RemotePlay,
     /// A game's Options (Menu on its card); Settings › Launchers › Hidden games;
     /// music playing in other apps (Quick settings, the overlay).
     GameOptions,
@@ -127,6 +129,12 @@ pub(crate) enum Action {
     /// Up one level.
     Back,
     Sleep,
+    Hibernate,
+    /// Power page: sleep when idle, sleep in N minutes. Remote play page: Sunshine host, Moonlight.
+    IdleSleep,
+    SleepIn,
+    RpSunshine,
+    RpMoonlight,
     Restart,
     ShutDown,
     // Settings values: Left/Right change them, A toggles or steps forward.
@@ -304,6 +312,8 @@ impl Action {
                 | Action::AchPopup
                 | Action::DlWindow
                 | Action::DlLimit
+                | Action::IdleSleep
+                | Action::SleepIn
                 | Action::OvLayout
                 | Action::OvPos
                 | Action::OvSize
@@ -362,7 +372,7 @@ impl Action {
 
     /// Rows that show a value on the right (adjustable ones, and status rows).
     pub(crate) fn shows_value(self) -> bool {
-        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::NotifItem(_) | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
+        self.adjustable() || matches!(self, Action::Info | Action::WifiNet(_) | Action::BtDevice(_) | Action::BtFound(_) | Action::NetAdapter(_) | Action::NetRow(_) | Action::NetField(_) | Action::NetSaved(_) | Action::TileCat(_) | Action::FriendItem(_) | Action::OpenItem(_) | Action::GogAccount | Action::SteamAccount | Action::DlItem(_) | Action::NotifItem(_) | Action::Hibernate | Action::RpSunshine | Action::RpMoonlight | Action::LibSearch | Action::GuideKeyState | Action::GuideSize)
     }
 }
 
@@ -438,6 +448,7 @@ pub(crate) const MAIN_ITEMS: &[Item] = &[
     it("Notifications  \u{203A}", Action::Open(Page::Notifications)),
     it("Performance  \u{203A}", Action::Open(Page::Performance)),
     it("Settings  \u{203A}", Action::Open(Page::Settings)),
+    it("Remote play  \u{203A}", Action::Open(Page::RemotePlay)),
     it("Power  \u{203A}", Action::Open(Page::Power)),
     it("Close menu", Action::Close),
 ];
@@ -589,16 +600,6 @@ pub(crate) const GPU_TUNING_ITEMS: &[Item] = &[
     it("Back", Action::Back),
 ];
 
-// Power options live one level down, so they can't be hit by accident from
-// the main menu. Sleep is first (cursor starts there): it is the least
-// destructive and loses nothing. Restart and Shut down need two presses.
-pub(crate) const POWER_ITEMS: &[Item] = &[
-    it("Sleep", Action::Sleep),
-    Item { label: std::borrow::Cow::Borrowed("Restart"), action: Action::Restart, confirm: true },
-    Item { label: std::borrow::Cow::Borrowed("Shut down"), action: Action::ShutDown, confirm: true },
-    it("Back", Action::Back),
-];
-
 pub(crate) const FILE_ITEMS: &[Item] = &[
     it("Open", Action::FileOpen),
     it("Add to Your games", Action::FileAddGame),
@@ -737,6 +738,21 @@ pub(crate) fn page_items(page: Page, q: &quick::State, n: &netui::NetUi, vs: &Se
             if vs.dl_rows.iter().any(|r| !r.active && r.source != downloads::Source::Steam) {
                 v.push(it("Resume all", Action::DlResumeAll));
             }
+            v.push(it("Back", Action::Back));
+            v
+        }
+        Page::Power => {
+            let mut v = vec![it("Sleep", Action::Sleep), Item { label: "Hibernate".into(), action: Action::Hibernate, confirm: true }];
+            v.extend([Item { label: "Restart".into(), action: Action::Restart, confirm: true }, Item { label: "Shut down".into(), action: Action::ShutDown, confirm: true }]);
+            v.push(sec("Sleep timers"));
+            v.extend([it("Sleep when idle", Action::IdleSleep), it("Sleep in", Action::SleepIn)]);
+            v.push(it("A controller can't wake the PC", Action::Note));
+            v.push(it("Back", Action::Back));
+            v
+        }
+        Page::RemotePlay => {
+            let mut v = vec![it(remoteplay::sunshine_label(&vs.rp), Action::RpSunshine), it("Moonlight", Action::RpMoonlight)];
+            v.push(it("Steam Remote Play is set in Steam Settings", Action::Note));
             v.push(it("Back", Action::Back));
             v
         }
@@ -976,7 +992,7 @@ pub(crate) fn items(page: Page)
         Page::Wifi | Page::Bluetooth | Page::BtPair | Page::Network | Page::NetAdapter | Page::NetIp | Page::NetSaved | Page::NetSavedOne | Page::TileMove => &[],
         Page::TileOptions => TILE_ITEMS,
         Page::Friends | Page::Friend => &[],
-        Page::Downloads | Page::Notifications | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
+        Page::Downloads | Page::Notifications | Page::RemotePlay | Page::Power | Page::OpenNow | Page::OpenOne | Page::GogDownload | Page::SteamDownload | Page::GameOptions | Page::Hidden | Page::Music | Page::Library | Page::GameSettings | Page::StatsOverlay => &[],
         Page::GogAccount => GOG_ACCOUNT_ITEMS,
         Page::SteamAccount => STEAM_ACCOUNT_ITEMS,
         Page::Main => MAIN_ITEMS,
@@ -987,7 +1003,6 @@ pub(crate) fn items(page: Page)
         Page::Launchers => LAUNCHER_ITEMS,
         Page::Performance => PERFORMANCE_ITEMS,
         Page::GpuTuning => GPU_TUNING_ITEMS,
-        Page::Power => POWER_ITEMS,
         Page::KeepVideo => KEEP_ITEMS,
         Page::FileActions => FILE_ITEMS,
         Page::AppActions => APP_ITEMS,
@@ -1040,6 +1055,7 @@ pub(crate) fn title(page: Page) -> &'static str {
         Page::SteamDownload => "Install",
         Page::Downloads => "Downloads",
         Page::Notifications => "Notifications",
+        Page::RemotePlay => "Remote play",
         Page::GogDownload => "Install",
         Page::GameOptions => "Options",
         Page::Hidden => "Hidden games",
@@ -1070,6 +1086,7 @@ pub(crate) fn parent(page: Page) -> Option<Page> {
         Page::SteamDownload => None,
         Page::Downloads => Some(Page::Main),
         Page::Notifications => Some(Page::Main),
+        Page::RemotePlay => Some(Page::Main),
         Page::GogDownload => None,
         Page::GameOptions => None,
         Page::Library => None,

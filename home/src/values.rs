@@ -354,6 +354,11 @@ impl App {
             Action::DlPausePlay => on_off(st.dl.pause_playing),
             Action::NotifItem(i) => st.notif_rows.get(i as usize).map(|e| notifs::ago_now(e.at)).unwrap_or_default(),
             Action::AchPopup => on_off(self.ach_popup),
+            Action::IdleSleep => power::IDLE_CHOICES[power::nearest(power::IDLE_CHOICES, power::idle_limit())].0.into(),
+            Action::SleepIn => power::sleep_in_text(power::sleep_in_deadline(), system::unix_now()),
+            Action::Hibernate => if st.hib_ok { String::new() } else { "Turned off in Windows".into() },
+            Action::RpSunshine => remoteplay::sunshine_text(&st.rp).into(),
+            Action::RpMoonlight => remoteplay::moonlight_text(&st.rp).into(),
             Action::DlWindow => downloads::WINDOWS[st.dl.window as usize].0.into(),
             Action::DlLimit => downloads::LIMITS[st.dl.limit as usize].0.into(),
             Action::Sounds => if self.sounds_on { "On" } else { "Off" }.into(),
@@ -823,6 +828,21 @@ impl App {
                 if !dry {
                     downloads::save(p);
                 }
+            }
+            Action::IdleSleep => {
+                let i = power::nearest(power::IDLE_CHOICES, power::idle_limit());
+                let secs = power::IDLE_CHOICES[downloads::step(i as u8, dir, power::IDLE_CHOICES.len()) as usize].1;
+                power::set_idle_limit(secs);
+                if !dry {
+                    prefs::set_idle_sleep_secs(secs);
+                }
+            }
+            Action::SleepIn => {
+                let left = power::sleep_in_deadline().saturating_sub(system::unix_now());
+                // The nearest choice at or below what is left, then one step.
+                let i = power::IN_CHOICES.iter().rposition(|c| c.1 <= left).unwrap_or(0);
+                let secs = power::IN_CHOICES[downloads::step(i as u8, dir, power::IN_CHOICES.len()) as usize].1;
+                power::set_sleep_in(secs, system::unix_now());
             }
             Action::AchPopup => {
                 self.ach_popup = !self.ach_popup;

@@ -46,6 +46,8 @@ mod downloads;
 mod notice;
 mod notifs;
 mod cloud;
+mod power;
+mod remoteplay;
 mod achwatch;
 mod store;
 mod media;
@@ -76,6 +78,7 @@ mod home;
 mod draw;
 mod frame;
 mod guideui;
+mod powerui;
 use pages::*;
 use values::*;
 use nav::*;
@@ -193,6 +196,10 @@ struct SettingsState {
     dl: downloads::Policy,
     dl_rows: Vec<downloads::Row>,
     notif_rows: Vec<notifs::Entry>,
+    /// Remote play page: what is installed and running (looked up when it opens).
+    rp: remoteplay::Status,
+    /// Power page: hibernation is turned on in Windows (read when it opens).
+    hib_ok: bool,
     gog_pick: Option<(String, String)>,
     /// The GOG games folder picked in a test run (not saved).
     gog_dir_test: Option<String>,
@@ -335,6 +342,8 @@ struct App {
     ach_rx: Option<std::sync::mpsc::Receiver<String>>,
     /// A sleep / shut down / close was held back once because Steam seemed to be syncing.
     cloud_warned: Option<Instant>,
+    /// What the sleep timers decided (real runs only; see `power.rs`).
+    power_rx: Option<std::sync::mpsc::Receiver<power::Out>>,
     /// Settings › Interface › Accent colour: "" follows the game's art.
     accent_name: String,
     /// The accent now (eased towards the focused game's colour).
@@ -587,6 +596,9 @@ impl App {
                 repaint.request_repaint();
             }
         });
+        // The sleep timers: a real run only (never a dry run or a test).
+        power::set_idle_limit(prefs::idle_sleep_secs());
+        let power_rx = (!std::env::args().any(|a| a == "--dry-run" || a == "--windowed") && !system::TEST_MODE.load(Ordering::Relaxed)).then(|| power::start(cc.egui_ctx.clone(), running.clone()));
         App {
             games: Vec::new(),
             sel: 0,
@@ -626,6 +638,7 @@ impl App {
             ach_popup: prefs::ach_popup(),
             ach_rx: system::TEST_MODE.load(Ordering::Relaxed).then(|| std::env::args().any(|a| a == "--ach-sample")).filter(|b| *b).map(|_| { let (tx, rx) = std::sync::mpsc::channel(); let c = cc.egui_ctx.clone(); std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(2500)); let _ = tx.send("Sample achievement".to_string()); c.request_repaint(); }); rx }),
             cloud_warned: None,
+            power_rx,
             sounds_on: { let on = prefs::sounds(); sound::set_on(on); on },
             accent_now: [255.0, 122.0, 61.0],
             hdr_noted: false,

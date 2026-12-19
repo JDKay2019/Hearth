@@ -153,6 +153,7 @@ impl eframe::App for App {
                 }
             }
         }
+        self.power_events();
         self.profile_tick(running);
         if running != self.last_running {
             self.play_since = (running != 0).then(|| (running, Instant::now()));
