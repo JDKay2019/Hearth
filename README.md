@@ -8,6 +8,18 @@ Hearth was called ConsoleMode before version 1.0.0. Installing it over a
 ConsoleMode install moves everything over (settings, backups, art, sign-ins,
 the sign-in startup entry, screenshots) and removes the old program; see
 **Upgrading from ConsoleMode** near the end.
+
+## New in 1.3.0
+
+Six packages that bring more of SteamOS to Hearth. The owner tried the build on their PC and found no faults, but only part of it was checked in detail. **Not individually confirmed live, so treat as untested:** the Downloads page and night window, achievement popups and cloud-save warning, Sleep when idle, Hibernate and Remote play (Sunshine / Moonlight), collections and smart lists, Captures (Game Bar clips), UI scale, high contrast, reduce motion and sound packs.
+
+- **Per-game settings:** resolution, refresh rate, HDR, audio output and volume, GPU power limit and max clock; put back when the game ends.
+- **Downloads page:** hold while playing, a night window, GOG speed limit.
+- **Notifications page,** achievement popups, Steam cloud-save status and a warning before sleep.
+- **Power:** Hibernate, Sleep when idle, Remote play page.
+- **Library:** collections, smart lists, more sort orders, Play time page.
+- **Captures page,** UI scale up to 200%, High contrast, Reduce motion, sound packs, controller layout shortcut.
+- **Fixes:** "Switch to desktop" does what the screen shows; a failed launch puts per-game settings back; Resume finds a Steam game's window; EA games found through the registry.
 ## Screenshots
 
 ![Hearth home screen: a row of recent game covers, controller hints along the bottom](docs/images/home.jpg)

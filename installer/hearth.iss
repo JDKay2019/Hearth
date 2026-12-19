@@ -2,7 +2,7 @@
 ; Build:  cargo build --release   then   ISCC installer\hearth.iss
 
 #define AppName "Hearth"
-#define AppVersion "1.2.1"
+#define AppVersion "1.3.0"
 #define AppExe "hearth.exe"
 
 [Setup]
